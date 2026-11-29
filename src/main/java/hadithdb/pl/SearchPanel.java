@@ -102,6 +102,7 @@ public class SearchPanel extends BorderPane
 
     private final HadithSearchBO bo;
     private final BLLFacade business;
+    private final DataChangeModel dataChanges;
     private final TitledPane filterSection = new TitledPane();
     private final ScrollPane filterScroll = new ScrollPane();
     private final Consumer<Integer> onOpenHadith;
@@ -153,6 +154,13 @@ public class SearchPanel extends BorderPane
 
     public SearchPanel(HadithSearchBO bo, Consumer<Integer> onOpenHadith, BLLFacade business)
     {
+        this(bo, onOpenHadith, business, new DataChangeModel());
+    }
+
+    public SearchPanel(HadithSearchBO bo, Consumer<Integer> onOpenHadith, BLLFacade business,
+            DataChangeModel dataChanges)
+    {
+        this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.bo = bo;
         this.business = business;
         this.onOpenHadith = onOpenHadith;
@@ -420,7 +428,8 @@ public class SearchPanel extends BorderPane
         if (view.filters == null)
         {
             view.filters = new HadithFilterPanel(business, true,
-                    (criteria, originalOrder) -> applyFilters(view, criteria, originalOrder));
+                    (criteria, originalOrder) -> applyFilters(view, criteria, originalOrder),
+                    HadithFilterCriteria.builder().build(), dataChanges);
             view.filters.showResult(view.applied, view.rows.size());
         }
         if (filterScroll.getContent() != view.filters)

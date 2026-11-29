@@ -1,6 +1,7 @@
 package hadithdb.pl;
 
 import java.util.List;
+import java.util.Objects;
 
 import hadithdb.bll.BookBO;
 import hadithdb.bll.IConfirmer;
@@ -22,6 +23,7 @@ import javafx.scene.layout.VBox;
 public class BookPanel extends BorderPane {
 
     private final BookBO bo;
+    private final DataChangeModel dataChanges;
     private final MainWindow window;
     private final int collectionId;
 
@@ -35,7 +37,12 @@ public class BookPanel extends BorderPane {
     private int editingId;
 
     public BookPanel(BookBO bo, MainWindow window, int collectionId) {
+        this(bo, window, collectionId, new DataChangeModel());
+    }
+
+    public BookPanel(BookBO bo, MainWindow window, int collectionId, DataChangeModel dataChanges) {
         this.bo = bo;
+        this.dataChanges = Objects.requireNonNull(dataChanges);
         this.window = window;
         this.collectionId = collectionId;
 
@@ -101,6 +108,7 @@ public class BookPanel extends BorderPane {
             ErrorHandler.showDatabase(this, e);
             return;
         }
+        dataChanges.publish(DataChangeType.BOOK);
         loadBooks();
         rows.reveal(b -> b.getId() == savedId);
         bar.saved();
@@ -110,6 +118,7 @@ public class BookPanel extends BorderPane {
         IConfirmer confirmer = new FxConfirmer(this);
         try {
             if (bo.deleteBook(editingId, confirmer)) {
+                dataChanges.publish(DataChangeType.BOOK);
                 loadBooks();
             }
         } catch (RecordNotFoundException e) {

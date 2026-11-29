@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -23,6 +24,8 @@ import hadithdb.dto.DailyHadithViewDTO;
 import hadithdb.dto.BrowseRow;
 import hadithdb.dto.HadithFilterCriteria;
 import hadithdb.dto.HadithSummaryDTO;
+import hadithdb.dto.GlossaryEntryDTO;
+import hadithdb.bll.ValidationException;
 import hadithdb.exception.DataAccessException;
 import hadithdb.exception.RecordNotFoundException;
 import hadithdb.pl.MainWindow.Crumb;
@@ -68,6 +71,7 @@ public class ReaderController
 
     private final HadithSearchBO searchBO;
     private final BLLFacade business;
+    private final DataChangeModel dataChanges;
     private SearchPanel searchPanel;
 
     public ReaderController(ReaderBO bo, MainWindow window)
@@ -87,6 +91,13 @@ public class ReaderController
 
     public ReaderController(ReaderBO bo, DailyHadithBO dailyBO, HadithSearchBO searchBO, MainWindow window, BLLFacade business)
     {
+        this(bo, dailyBO, searchBO, window, business, new DataChangeModel());
+    }
+
+    public ReaderController(ReaderBO bo, DailyHadithBO dailyBO, HadithSearchBO searchBO,
+            MainWindow window, BLLFacade business, DataChangeModel dataChanges)
+    {
+        this.dataChanges = Objects.requireNonNull(dataChanges);
         this.business = business;
         this.bo = bo;
         this.window = window;
@@ -123,6 +134,9 @@ public class ReaderController
         if (dailyPanel == null)
         {
             dailyPanel = new DailyHadithPanel(dailyModel, this::openDailyDetails);
+            ReaderViewObserver.observe(dailyPanel, dataChanges, this::loadDailyHadith,
+                    DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER,
+                    DataChangeType.HADITH, DataChangeType.TRANSLATION);
             dailyDateCheck = new Timeline(new KeyFrame(Duration.seconds(1), event -> checkDailyDate()));
             dailyDateCheck.setCycleCount(Timeline.INDEFINITE);
         }
@@ -275,7 +289,7 @@ public class ReaderController
         }
         if (searchPanel == null)
         {
-            searchPanel = new SearchPanel(searchBO, this::openSearchResult, business);
+            searchPanel = new SearchPanel(searchBO, this::openSearchResult, business, dataChanges);
         }
         shown = searchPanel;
         List<Crumb> trail = new ArrayList<>();
@@ -302,9 +316,13 @@ public class ReaderController
 
     public void showCollections()
     {
-        guarded(() -> show(new BrowsePanel(COLLECTIONS, NAME, bo.collectionRows(),
-                ReaderBO.NO_COLLECTIONS, this::showBooks, null, null, null,
-                "View all Hadith / تمام احادیث", business == null ? null : () -> showScopeHadith(0, 0)), new ArrayList<>()), null);
+        guarded(() -> {
+            BrowsePanel panel = new BrowsePanel(COLLECTIONS, NAME, bo.collectionRows(),
+                    ReaderBO.NO_COLLECTIONS, this::showBooks, null, null, null,
+                    "View all Hadith / تمام احادیث", business == null ? null : () -> showScopeHadith(0, 0));
+            liveBrowse(panel, bo::collectionRows, ArrayList::new, DataChangeType.COLLECTION);
+            show(panel, new ArrayList<>());
+        }, null);
     }
 
     public void showBooks(int collectionId)
@@ -312,9 +330,12 @@ public class ReaderController
         guarded(() ->
         {
             List<Crumb> trail = collectionTrail(collectionId);
-            show(new BrowsePanel(BOOKS, TITLE, bo.bookRows(collectionId), ReaderBO.NO_BOOKS,
+            BrowsePanel panel = new BrowsePanel(BOOKS, TITLE, bo.bookRows(collectionId), ReaderBO.NO_BOOKS,
                     this::showChapters, this::showBookGlossary, null, null,
-                    "View collection Hadith / مجموعے کی احادیث", business == null ? null : () -> showScopeHadith(collectionId, 0)), trail);
+                    "View collection Hadith / مجموعے کی احادیث", business == null ? null : () -> showScopeHadith(collectionId, 0));
+            liveBrowse(panel, () -> bo.bookRows(collectionId), () -> collectionTrail(collectionId),
+                    DataChangeType.COLLECTION, DataChangeType.BOOK);
+            show(panel, trail);
         }, this::showCollections);
     }
 
@@ -323,9 +344,12 @@ public class ReaderController
         guarded(() ->
         {
             List<Crumb> trail = bookTrail(bookId);
-            show(new BrowsePanel(CHAPTERS, TITLE, bo.chapterRows(bookId), ReaderBO.NO_CHAPTERS,
+            BrowsePanel panel = new BrowsePanel(CHAPTERS, TITLE, bo.chapterRows(bookId), ReaderBO.NO_CHAPTERS,
                     this::showHadith, this::showChapterGlossary, null, null,
-                    "View book Hadith / کتاب کی احادیث", business == null ? null : () -> showScopeHadith(bo.collectionIdOfBook(bookId), bookId)), trail);
+                    "View book Hadith / کتاب کی احادیث", business == null ? null : () -> showScopeHadith(bo.collectionIdOfBook(bookId), bookId));
+            liveBrowse(panel, () -> bo.chapterRows(bookId), () -> bookTrail(bookId),
+                    DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER);
+            show(panel, trail);
         }, this::showCollections);
     }
 
@@ -337,7 +361,7 @@ public class ReaderController
             int bookId = bo.bookIdOfChapter(chapterId);
             HadithFilterCriteria scope = HadithFilterCriteria.builder()
                     .collection(bo.collectionIdOfBook(bookId)).book(bookId).chapter(chapterId).build();
-            showHadithList(bo.hadithRows(chapterId), trail, scope);
+            showHadithList(() -> bo.hadithRows(chapterId), trail, () -> chapterTrail(chapterId), scope);
         }, this::showCollections);
     }
 
@@ -347,47 +371,110 @@ public class ReaderController
         guarded(() ->
         {
             HadithFilterCriteria scope = HadithFilterCriteria.builder().collection(collectionId).book(bookId).build();
-            List<Crumb> trail = bookId > 0 ? bookTrail(bookId)
-                    : collectionId > 0 ? collectionTrail(collectionId) : new ArrayList<>();
-            if (collectionId == 0) trail.add(new Crumb(COLLECTIONS, this::showCollections));
-            trail.add(new Crumb(HADITH, null));
-            List<BrowseRow> rows = new ArrayList<>();
-            for (HadithSummaryDTO row : business.filter().filter(scope))
-            {
-                rows.add(new BrowseRow(row.getHadithId(), row.getHadithNumber(), row.getSourceReference(),
-                        row.getLocation() + " — " + row.getPreview()));
-            }
-            showHadithList(rows, trail, scope);
+            Supplier<List<Crumb>> trail = () -> scopeTrail(collectionId, bookId);
+            showHadithList(() -> scopeRows(scope), trail.get(), trail, scope);
         }, this::showCollections);
     }
 
-    private void showHadithList(List<BrowseRow> rows, List<Crumb> trail, HadithFilterCriteria scope)
+    private List<Crumb> scopeTrail(int collectionId, int bookId)
+    {
+        List<Crumb> trail = bookId > 0 ? bookTrail(bookId)
+                : collectionId > 0 ? collectionTrail(collectionId) : new ArrayList<>();
+        if (collectionId == 0) trail.add(new Crumb(COLLECTIONS, this::showCollections));
+        trail.add(new Crumb(HADITH, null));
+        return trail;
+    }
+
+    private List<BrowseRow> scopeRows(HadithFilterCriteria scope)
+    {
+        List<BrowseRow> rows = new ArrayList<>();
+        for (HadithSummaryDTO row : business.filter().filter(scope))
+        {
+            rows.add(new BrowseRow(row.getHadithId(), row.getHadithNumber(), row.getSourceReference(),
+                    row.getLocation() + " — " + row.getPreview()));
+        }
+        return rows;
+    }
+
+    private void showHadithList(Supplier<List<BrowseRow>> load, List<Crumb> trail,
+            Supplier<List<Crumb>> loadTrail, HadithFilterCriteria scope)
     {
         BrowsePanel[] list = new BrowsePanel[1];
-        list[0] = new BrowsePanel(HADITH, SOURCE_REFERENCE, rows, ReaderBO.NO_HADITH,
-                id -> openHadithDetails(id, () -> show(list[0], trail)), null, business, scope, null, null);
+        list[0] = new BrowsePanel(HADITH, SOURCE_REFERENCE, load.get(), ReaderBO.NO_HADITH,
+                id -> openHadithDetails(id, () -> show(list[0], trail)), null, business, scope, null, null, dataChanges);
+        liveBrowse(list[0], load, () -> {
+            List<Crumb> updated = loadTrail.get();
+            trail.clear();
+            trail.addAll(updated);
+            return trail;
+        }, DataChangeType.COLLECTION, DataChangeType.BOOK,
+                DataChangeType.CHAPTER, DataChangeType.HADITH);
+        ReaderViewObserver.observe(list[0], dataChanges, list[0]::refreshAppliedFilter,
+                DataChangeType.METADATA, DataChangeType.NARRATOR, DataChangeType.TOPIC, DataChangeType.GRADE);
         show(list[0], trail);
+    }
+
+    private void liveBrowse(BrowsePanel panel, Supplier<List<BrowseRow>> load,
+            Supplier<List<Crumb>> loadTrail, DataChangeType... types)
+    {
+        ReaderViewObserver.observe(panel, dataChanges, () -> refreshReader(panel, () -> {
+            List<Crumb> trail = loadTrail.get();
+            panel.replaceRows(load.get());
+            window.updateReaderTrail(panel, trail);
+        }), types);
     }
 
     public void showBookGlossary(int bookId)
     {
-        guarded(() ->
-        {
-            List<Crumb> trail = bookTrail(bookId);
-            trail.add(new Crumb(GLOSSARY, null));
-            show(new ReaderGlossaryPanel(BOOK_GLOSSARY, bo.bookGlossary(bookId), ReaderBO.NO_BOOK_GLOSSARY), trail);
-        }, this::showCollections);
+        guarded(() -> showGlossary(BOOK_GLOSSARY, ReaderBO.NO_BOOK_GLOSSARY,
+                () -> bo.bookGlossary(bookId), () -> bookTrail(bookId)), this::showCollections);
     }
 
     public void showChapterGlossary(int chapterId)
     {
-        guarded(() ->
+        guarded(() -> showGlossary(CHAPTER_GLOSSARY, ReaderBO.NO_CHAPTER_GLOSSARY,
+                () -> bo.chapterGlossary(chapterId), () -> chapterTrail(chapterId)), this::showCollections);
+    }
+
+    private void showGlossary(String heading, String empty, Supplier<List<GlossaryEntryDTO>> load,
+            Supplier<List<Crumb>> loadTrail)
+    {
+        List<Crumb> trail = loadTrail.get();
+        trail.add(new Crumb(GLOSSARY, null));
+        ReaderGlossaryPanel panel = new ReaderGlossaryPanel(heading, load.get(), empty);
+        ReaderViewObserver.observe(panel, dataChanges, () -> refreshReader(panel, () -> {
+            List<Crumb> updated = loadTrail.get();
+            updated.add(new Crumb(GLOSSARY, null));
+            panel.replaceEntries(load.get());
+            window.updateReaderTrail(panel, updated);
+        }), DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER, DataChangeType.GLOSSARY);
+        show(panel, trail);
+    }
+
+    private void refreshReader(Node panel, Runnable refresh)
+    {
+        try
         {
-            List<Crumb> trail = chapterTrail(chapterId);
-            trail.add(new Crumb(GLOSSARY, null));
-            show(new ReaderGlossaryPanel(CHAPTER_GLOSSARY, bo.chapterGlossary(chapterId),
-                    ReaderBO.NO_CHAPTER_GLOSSARY), trail);
-        }, this::showCollections);
+            refresh.run();
+        }
+        catch (RecordNotFoundException e)
+        {
+            // An administrator may have deleted the parent of this reader page.
+            if (panel.getScene() != null)
+            {
+                showCollections();
+                if (shown instanceof BrowsePanel)
+                    ((BrowsePanel) shown).showNotice("The previous reader location no longer exists. / سابقہ مقام موجود نہیں۔");
+            }
+        }
+        catch (ValidationException e)
+        {
+            ErrorHandler.showWarning(panel, "Reader data changed", e.getMessage());
+        }
+        catch (DataAccessException e)
+        {
+            ErrorHandler.showDatabase(panel, e);
+        }
     }
 
     // breadcrumb trails

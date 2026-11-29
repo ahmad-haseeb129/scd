@@ -33,7 +33,14 @@ public class TranslationManagementView extends BorderPane {
     private int hadithId;
     private int translationId;
 
+    private final DataChangeModel dataChanges;
+
     public TranslationManagementView(TranslationBO translationBO, Runnable onBack) {
+        this(translationBO, onBack, new DataChangeModel());
+    }
+
+    public TranslationManagementView(TranslationBO translationBO, Runnable onBack, DataChangeModel dataChanges) {
+        this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.translationBO = translationBO;
         this.onBack = onBack;
         setPadding(new Insets(8));
@@ -117,6 +124,7 @@ public class TranslationManagementView extends BorderPane {
             int savedId = translationBO.saveTranslation(new TranslationDTO(
                     translationId, hadithId, languageField.getText(),
                     textArea.getText(), translatorField.getText()));
+            dataChanges.publish(DataChangeType.TRANSLATION);
             reload();
             for (TranslationDTO item : table.getItems()) {
                 if (item.getId() == savedId) {
@@ -148,6 +156,7 @@ public class TranslationManagementView extends BorderPane {
         }
         try {
             if (translationBO.deleteTranslation(translationId, new FxConfirmer(this))) {
+                dataChanges.publish(DataChangeType.TRANSLATION);
                 reload();
             }
         } catch (ValidationException e) {

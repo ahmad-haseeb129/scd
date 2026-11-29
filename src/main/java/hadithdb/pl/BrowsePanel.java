@@ -13,6 +13,7 @@ import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.TableColumn;
@@ -23,9 +24,13 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 import hadithdb.bll.BLLFacade;
+import hadithdb.bll.ValidationException;
 import hadithdb.dto.BrowseRow;
 import hadithdb.dto.HadithFilterCriteria;
 import hadithdb.dto.HadithSummaryDTO;
+import hadithdb.exception.DataAccessException;
+import hadithdb.exception.DomainException;
+import hadithdb.exception.RecordNotFoundException;
 
 /**
  * One read-only list screen, reused for collections, books, chapters and Hadith (UC-08).
@@ -55,6 +60,21 @@ public class BrowsePanel extends BorderPane
     private final BooleanProperty filtering = new SimpleBooleanProperty(false);
     private final Consumer<Integer> onOpen;
     private final Consumer<Integer> onGlossary;
+    private final String titleHeader;
+    private final BLLFacade business;
+    private final HadithFilterCriteria scope;
+    private List<BrowseRow> baseRows;
+    private HadithFilterPanel filters;
+    private HadithFilterCriteria applied;
+    private boolean appliedOriginalOrder = true;
+    private Task<List<BrowseRow>> filterTask;
+    private HadithFilterCriteria pendingCriteria;
+    private boolean pendingOriginalOrder;
+    private TitledPane filterSection;
+    private int metadataCount;
+    private boolean titleColumn;
+    private boolean numberColumn;
+    private boolean detailColumn;
 
     /**
      * @param heading      title of the screen, for example "Books"
@@ -82,8 +102,22 @@ public class BrowsePanel extends BorderPane
             Consumer<Integer> onOpen, Consumer<Integer> onGlossary, BLLFacade business,
             HadithFilterCriteria scope, String scopeAction, Runnable onScope)
     {
+        this(heading, titleHeader, items, emptyMessage, onOpen, onGlossary, business,
+                scope, scopeAction, onScope, new DataChangeModel());
+    }
+
+    BrowsePanel(String heading, String titleHeader, List<BrowseRow> items, String emptyMessage,
+            Consumer<Integer> onOpen, Consumer<Integer> onGlossary, BLLFacade business,
+            HadithFilterCriteria scope, String scopeAction, Runnable onScope, DataChangeModel dataChanges)
+    {
         this.onOpen = onOpen;
         this.onGlossary = onGlossary;
+        this.titleHeader = titleHeader;
+        this.business = business;
+        this.scope = scope;
+        this.applied = scope;
+        this.baseRows = List.copyOf(items);
+        this.metadataCount = items.size();
 
         addColumns(titleHeader, items);
         rows = new SearchTable<>(table, emptyMessage,
@@ -92,7 +126,7 @@ public class BrowsePanel extends BorderPane
 
         setPadding(FxUi.PAGE_PADDING);
         Node header = FxUi.pageHeader(heading, rows.field());
-        setTop(business == null ? header : new VBox(8, header, createFilters(business, items, scope)));
+        setTop(business == null ? header : new VBox(8, header, createFilters(dataChanges)));
         setCenter(table);
         BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
         Node buttons = buildButtons(scopeAction, onScope);
@@ -101,85 +135,179 @@ public class BrowsePanel extends BorderPane
             setBottom(buttons);
         }
         wireActions();
+        sceneProperty().addListener((observable, before, after) -> {
+            if (before != null && after == null) cancelFilter();
+        });
     }
 
     // ---------- UC-10 (Hadith lists only) ----------
 
-    private TitledPane createFilters(BLLFacade business, List<BrowseRow> items, HadithFilterCriteria scope)
+    private TitledPane createFilters(DataChangeModel dataChanges)
     {
-        // Retain the unfiltered hierarchy list, not the currently displayed rows.
+        filterSection = new TitledPane();
+        filterSection.setId("browse-filters");
+        table.setId("browse-hadith-results");
+        filterSection.setExpanded(false);
+        table.getItems().addListener((ListChangeListener<BrowseRow>) change -> updateFilterTitle());
+        filters = new HadithFilterPanel(business, true, (criteria, originalOrder) ->
+        {
+            if (!filtering.get()) applyFilter(criteria, originalOrder, false);
+        }, scope, dataChanges);
+        filters.showResult(applied, metadataCount, appliedOriginalOrder);
+        updateFilterTitle();
+        ScrollPane scroll = new ScrollPane(filters);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(240);
+        scroll.setMaxHeight(260);
+        filterSection.setContent(scroll);
+        filterSection.disableProperty().bind(filtering);
+        table.disableProperty().bind(filtering);
+        rows.field().disableProperty().bind(filtering);
+        return filterSection;
+    }
+
+    /** Update the authoritative rows, retaining the search text and applied criteria. */
+    void replaceRows(List<BrowseRow> items)
+    {
+        baseRows = List.copyOf(items);
+        addColumns(titleHeader, items);
+        if (filters == null)
+        {
+            replaceDisplayedRows(baseRows);
+            return;
+        }
+        refreshAppliedFilter();
+    }
+
+    void refreshAppliedFilter()
+    {
+        if (filters == null) return;
+        HadithFilterCriteria criteria = filterTask == null ? applied : pendingCriteria;
+        boolean original = filterTask == null ? appliedOriginalOrder : pendingOriginalOrder;
+        cancelFilter();
+        if (criteria.equals(scope) && original)
+        {
+            acceptRows(criteria, original, baseRows);
+        }
+        else
+        {
+            applyFilter(criteria, original, true);
+        }
+    }
+
+    private void applyFilter(HadithFilterCriteria criteria, boolean originalOrder, boolean refreshing)
+    {
         Map<Integer, BrowseRow> originals = new LinkedHashMap<>();
         List<HadithSummaryDTO> base = new ArrayList<>();
-        for (BrowseRow row : items)
+        for (BrowseRow row : baseRows)
         {
             originals.put(row.getId(), row);
             base.add(new HadithSummaryDTO(row.getId(), row.getNumber(), row.getTitle(), "",
                     row.getDetail(), "", null, ""));
         }
         List<HadithSummaryDTO> originalRows = List.copyOf(base);
-        TitledPane section = new TitledPane();
-        section.setId("browse-filters");
-        table.setId("browse-hadith-results");
-        section.setExpanded(false);
-        int[] activeCount = {0};
-        int[] metadataCount = {items.size()};
-        table.getItems().addListener((ListChangeListener<BrowseRow>) change ->
-                section.setText(filterTitle(activeCount[0], metadataCount[0], table.getItems().size())));
-        HadithFilterPanel[] holder = new HadithFilterPanel[1];
-        holder[0] = new HadithFilterPanel(business, true, (criteria, originalOrder) ->
+        Task<List<BrowseRow>> task = new Task<List<BrowseRow>>()
         {
-            if (filtering.get()) return;
-            BrowseRow selected = table.getSelectionModel().getSelectedItem();
-            filtering.set(true);
-            Task<List<HadithSummaryDTO>> task = new Task<List<HadithSummaryDTO>>()
-            {
-                @Override
-                protected List<HadithSummaryDTO> call()
-                {
-                    return business.filter().filter(criteria, originalRows, originalOrder);
-                }
-            };
-            task.setOnSucceeded(event ->
+            @Override protected List<BrowseRow> call()
             {
                 List<BrowseRow> matches = new ArrayList<>();
-                for (HadithSummaryDTO summary : task.getValue())
+                for (HadithSummaryDTO summary : business.filter().filter(criteria, originalRows, originalOrder))
                 {
                     BrowseRow row = originals.get(summary.getHadithId());
                     if (row != null) matches.add(row);
                 }
-                activeCount[0] = holder[0].activeFilterCount(criteria);
-                metadataCount[0] = matches.size();
-                rows.setAll(matches);
-                if (selected != null && table.getItems().contains(selected))
-                    table.getSelectionModel().select(selected);
-                else table.getSelectionModel().clearSelection();
-                holder[0].showResult(criteria, matches.size(), originalOrder);
-                section.setText(filterTitle(activeCount[0], metadataCount[0], table.getItems().size()));
-                filtering.set(false);
-            });
-            task.setOnFailed(event ->
+                return matches;
+            }
+        };
+        filterTask = task;
+        pendingCriteria = criteria;
+        pendingOriginalOrder = originalOrder;
+        filtering.set(true);
+        task.setOnSucceeded(event ->
+        {
+            if (filterTask != task) return;
+            filterTask = null;
+            acceptRows(criteria, originalOrder, task.getValue());
+            filtering.set(false);
+        });
+        task.setOnFailed(event ->
+        {
+            if (filterTask != task) return;
+            filterTask = null;
+            filtering.set(false);
+            Throwable failure = task.getException();
+            if (failure instanceof ValidationException || failure instanceof RecordNotFoundException
+                    || failure instanceof DataAccessException)
             {
+                // Never leave deleted rows visible as if the live refresh had succeeded.
+                // If a selected definition was deleted, keep the applied criteria visible
+                // and require the reader to choose a valid filter or clear it.
+                if (refreshing) acceptRows(criteria, originalOrder, List.of());
+                filters.showError((DomainException) failure);
+            }
+            else
+            {
+                if (refreshing) acceptRows(criteria, originalOrder, List.of());
+                ErrorHandler.showUnexpected(this, failure);
+            }
+        });
+        task.setOnCancelled(event -> {
+            if (filterTask == task)
+            {
+                filterTask = null;
                 filtering.set(false);
-                holder[0].showError(task.getException());
-            });
-            task.setOnCancelled(event -> filtering.set(false));
-            Thread worker = new Thread(task, "hadith-browse-filter");
-            worker.setDaemon(true);
-            worker.start();
-        }, scope);
-        HadithFilterPanel panel = holder[0];
-        HadithFilterCriteria initial = scope;
-        panel.showResult(initial, items.size());
-        section.setText(filterTitle(0, items.size(), table.getItems().size()));
-        ScrollPane scroll = new ScrollPane(panel);
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportHeight(240);
-        scroll.setMaxHeight(260);
-        section.setContent(scroll);
-        section.disableProperty().bind(filtering);
-        table.disableProperty().bind(filtering);
-        rows.field().disableProperty().bind(filtering);
-        return section;
+            }
+        });
+        Thread worker = new Thread(task, "hadith-browse-filter");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void cancelFilter()
+    {
+        Task<List<BrowseRow>> previous = filterTask;
+        filterTask = null;
+        if (previous != null) previous.cancel(true);
+        filtering.set(false);
+    }
+
+    private void acceptRows(HadithFilterCriteria criteria, boolean originalOrder, List<BrowseRow> matches)
+    {
+        applied = criteria;
+        appliedOriginalOrder = originalOrder;
+        metadataCount = matches.size();
+        replaceDisplayedRows(matches);
+        filters.showResult(criteria, metadataCount, originalOrder);
+        updateFilterTitle();
+    }
+
+    private void replaceDisplayedRows(List<BrowseRow> items)
+    {
+        BrowseRow selected = table.getSelectionModel().getSelectedItem();
+        rows.setAll(items);
+        table.getSelectionModel().clearSelection();
+        if (selected != null)
+            for (BrowseRow row : table.getItems())
+                if (row.getId() == selected.getId())
+                {
+                    table.getSelectionModel().select(row);
+                    break;
+                }
+    }
+
+    private void updateFilterTitle()
+    {
+        if (filters != null)
+            filterSection.setText(filterTitle(filters.activeFilterCount(applied), metadataCount, table.getItems().size()));
+    }
+
+    void showNotice(String message)
+    {
+        Label notice = new Label(message);
+        notice.setWrapText(true);
+        Node header = getTop();
+        setTop(null);
+        setTop(new VBox(8, header, notice));
     }
 
     private static String filterTitle(int activeCount, int count, int visible)
@@ -201,22 +329,28 @@ public class BrowsePanel extends BorderPane
             showDetail |= !row.getDetail().isEmpty();
         }
 
-        if (showNumber)
+        if (showNumber && !numberColumn)
         {
             TableColumn<BrowseRow, String> number = FxUi.column(NUMBER, BrowseRow::getNumber);
             UiText.column(number);
             number.setMinWidth(130);
             number.setMaxWidth(170);
-            table.getColumns().add(number);
+            table.getColumns().add(0, number);
+            numberColumn = true;
         }
-        TableColumn<BrowseRow, String> title = FxUi.column(titleHeader, BrowseRow::getTitle);
-        UiText.column(title);
-        table.getColumns().add(title);
-        if (showDetail)
+        if (!titleColumn)
+        {
+            TableColumn<BrowseRow, String> title = FxUi.column(titleHeader, BrowseRow::getTitle);
+            UiText.column(title);
+            table.getColumns().add(title);
+            titleColumn = true;
+        }
+        if (showDetail && !detailColumn)
         {
             TableColumn<BrowseRow, String> detail = FxUi.column(DETAILS, BrowseRow::getDetail);
             UiText.column(detail);
             table.getColumns().add(detail);
+            detailColumn = true;
         }
     }
 

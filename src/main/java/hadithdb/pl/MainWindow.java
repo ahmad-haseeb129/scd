@@ -1,13 +1,13 @@
 package hadithdb.pl;
 
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.beans.PropertyChangeListener;
 import javafx.concurrent.Task;
 import hadithdb.dto.HadithDetailsDTO;
 import hadithdb.exception.RecordNotFoundException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.concurrent.atomic.AtomicReference;
 
 import hadithdb.bll.BLLFacade;
 import hadithdb.bll.BookBO;
@@ -57,6 +57,12 @@ public class MainWindow {
 
     private final Stage stage;
     private final BLLFacade business;
+    private final DataChangeModel dataChanges;
+    private final boolean readerOnly;
+    private Stage independentReaderStage;
+    private boolean definitionBridgeAttached;
+    private final PropertyChangeListener topicChange = event -> forwardDefinitionChange(DataChangeType.TOPIC);
+    private final PropertyChangeListener gradeChange = event -> forwardDefinitionChange(DataChangeType.GRADE);
     private final CollectionBO collectionBO;
     private final BookBO bookBO;
     private final ChapterBO chapterBO;
@@ -79,8 +85,20 @@ public class MainWindow {
 
     public MainWindow(Stage stage, BLLFacade business)
     {
+        this(stage, business, new DataChangeModel());
+    }
+
+    MainWindow(Stage stage, BLLFacade business, DataChangeModel dataChanges)
+    {
+        this(stage, business, dataChanges, false);
+    }
+
+    private MainWindow(Stage stage, BLLFacade business, DataChangeModel dataChanges, boolean readerOnly)
+    {
         this.stage = stage;
         this.business = business;
+        this.dataChanges = dataChanges;
+        this.readerOnly = readerOnly;
         this.collectionBO = business.collections();
         this.bookBO = business.books();
         this.chapterBO = business.chapters();
@@ -89,7 +107,7 @@ public class MainWindow {
         narratorsNav = navButton("Narrators", this::showNarrators);
         topicsNav = navButton("Topics", this::showTopics);
         gradesNav = navButton("Grades", this::showGrades);
-        reader = new ReaderController(business.reader(), business.dailyHadith(), business.search(), this, business);
+        reader = new ReaderController(business.reader(), business.dailyHadith(), business.search(), this, business, dataChanges);
         reader.setHadithDetailsOpener(this::showHadithDetails);
         readerNav = navButton(BROWSE, reader::showCollections);
         dailyHadithNav = navButton("Hadith of the Day\nآج کی حدیث", reader::showDailyHadith);
@@ -106,13 +124,26 @@ public class MainWindow {
         appTitle.setPadding(new Insets(0, 0, 10, 4));
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
-        Button exit = new Button("Exit");
+        Button exit = new Button(readerOnly ? "Close" : "Exit");
         exit.setMaxWidth(Double.MAX_VALUE);
-        exit.setOnAction(e -> Platform.exit());
+        exit.setOnAction(e -> {
+            if (readerOnly) stage.close();
+            else Platform.exit();
+        });
 
-        navBox.getChildren().addAll(collectionsNav, narratorsNav, topicsNav, gradesNav);
-        VBox sidebar = new VBox(6, appTitle, buildModeSwitch(), navBox,
-                spacer, new Separator(), exit);
+        VBox sidebar = new VBox(6, appTitle);
+        if (readerOnly) {
+            navBox.getChildren().addAll(readerNav, searchNav, dailyHadithNav);
+        } else {
+            navBox.getChildren().addAll(collectionsNav, narratorsNav, topicsNav, gradesNav);
+            Button openReader = new Button("Open Reader in New Window");
+            openReader.setId("open-reader-window");
+            openReader.setWrapText(true);
+            openReader.setMaxWidth(Double.MAX_VALUE);
+            openReader.setOnAction(e -> openReaderWindow());
+            sidebar.getChildren().addAll(buildModeSwitch(), openReader);
+        }
+        sidebar.getChildren().addAll(navBox, spacer, new Separator(), exit);
         sidebar.setPadding(new Insets(16, 12, 16, 12));
         sidebar.setPrefWidth(190);
         sidebar.setStyle("-fx-background-color: #eef2f7; -fx-border-color: transparent #d5dde8 transparent transparent;");
@@ -126,43 +157,99 @@ public class MainWindow {
         shell.setLeft(sidebar);
         shell.setCenter(main);
 
-        stage.setTitle("Hadith Database");
+        stage.setTitle(readerOnly ? "Hadith Database — Reader" : "Hadith Database");
         stage.setScene(new Scene(shell, 1100, 720));
         stage.centerOnScreen();
-        stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> reader.closeDailyHadith());
+        if (!readerOnly) {
+            attachDefinitionBridge();
+            stage.addEventHandler(WindowEvent.WINDOW_SHOWING, event -> attachDefinitionBridge());
+        }
+        stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+            if (!readerOnly) {
+                if (independentReaderStage != null) independentReaderStage.close();
+                detachDefinitionBridge();
+            }
+            reader.closeDailyHadith();
+            // Hiding a Stage does not detach its Scene. Remove the active view so
+            // filter observers unsubscribe and detail-loading tasks are cancelled.
+            content.setCenter(null);
+        });
+    }
+
+    private void openReaderWindow() {
+        if (independentReaderStage != null && independentReaderStage.isShowing()) {
+            independentReaderStage.setIconified(false);
+            independentReaderStage.toFront();
+            independentReaderStage.requestFocus();
+            return;
+        }
+        Stage child = new Stage();
+        child.initOwner(stage);
+        MainWindow readerWindow = new MainWindow(child, business, dataChanges, true);
+        independentReaderStage = child;
+        child.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+            if (independentReaderStage == child) independentReaderStage = null;
+        });
+        child.show();
+        readerWindow.reader.showCollections();
+    }
+
+    private void attachDefinitionBridge()
+    {
+        if (definitionBridgeAttached) return;
+        business.changes().listen("topic", topicChange);
+        business.changes().listen("grade", gradeChange);
+        definitionBridgeAttached = true;
+    }
+
+    private void detachDefinitionBridge()
+    {
+        if (!definitionBridgeAttached) return;
+        definitionBridgeAttached = false;
+        business.changes().stopListening("topic", topicChange);
+        business.changes().stopListening("grade", gradeChange);
+    }
+
+    private void forwardDefinitionChange(DataChangeType type)
+    {
+        Runnable publish = () -> {
+            if (definitionBridgeAttached) dataChanges.publish(type);
+        };
+        if (Platform.isFxApplicationThread()) publish.run();
+        else Platform.runLater(publish);
     }
 
     public void showCollections() {
-        show(collectionsNav, new CollectionPanel(collectionBO, this), new ArrayList<>());
+        show(collectionsNav, new CollectionPanel(collectionBO, this, dataChanges), new ArrayList<>());
     }
 
     public void showBooks(int collectionId) {
-        show(collectionsNav, new BookPanel(bookBO, this, collectionId), collectionTrail(collectionId));
+        show(collectionsNav, new BookPanel(bookBO, this, collectionId, dataChanges), collectionTrail(collectionId));
     }
 
     public void showChapters(int bookId) {
-        show(collectionsNav, new ChapterPanel(chapterBO, this, bookId), bookTrail(bookId));
+        show(collectionsNav, new ChapterPanel(chapterBO, this, bookId, dataChanges), bookTrail(bookId));
     }
 
     public void showHadith(int chapterId) {
-        show(collectionsNav, new HadithPanel(business, chapterId),
+        show(collectionsNav, new HadithPanel(business, chapterId, dataChanges),
                 chapterTrail(chapterId));
     }
 
     public void showBookGlossary(int bookId) {
         List<Crumb> trail = bookTrail(bookId);
         trail.add(new Crumb("Glossary", null));
-        show(collectionsNav, new GlossaryPanel(business.glossaries(), bookId, 0), trail);
+        show(collectionsNav, new GlossaryPanel(business.glossaries(), bookId, 0, dataChanges), trail);
     }
 
     public void showChapterGlossary(int chapterId) {
         List<Crumb> trail = chapterTrail(chapterId);
         trail.add(new Crumb("Glossary", null));
-        show(collectionsNav, new GlossaryPanel(business.glossaries(), 0, chapterId), trail);
+        show(collectionsNav, new GlossaryPanel(business.glossaries(), 0, chapterId, dataChanges), trail);
     }
 
     public void showNarrators() {
-        show(narratorsNav, new NarratorPanel(business.narrators()), new ArrayList<>());
+        show(narratorsNav, new NarratorPanel(business.narrators(), dataChanges), new ArrayList<>());
     }
 
     public void showTopics() {
@@ -222,6 +309,7 @@ public class MainWindow {
     }
 
     private void setMode(boolean reading) {
+        if (readerOnly) return;
         (reading ? readerMode : adminMode).setSelected(true);
         navBox.getChildren().setAll(reading
                 ? List.of(readerNav, searchNav, dailyHadithNav)
@@ -290,6 +378,10 @@ public class MainWindow {
         return trail;
     }
 
+    void updateReaderTrail(Node panel, List<Crumb> trail) {
+        if (content.getCenter() == panel) showCrumbs(trail);
+    }
+
     private void showCrumbs(List<Crumb> trail) {
         crumbs.getChildren().clear();
         boolean visible = trail.size() > 1;
@@ -346,33 +438,48 @@ public class MainWindow {
 
     void showHadithDetails(int hadithId, Runnable onBack) {
         HadithDetailsPanel panel = new HadithDetailsPanel(onBack);
-        showReaderPanel(panel, List.of());
-        Task<HadithDetailsDTO> task = new Task<HadithDetailsDTO>() {
-            @Override
-            protected HadithDetailsDTO call() {
-                return business.hadithDetails().getDetails(hadithId);
-            }
+        AtomicReference<Task<HadithDetailsDTO>> current = new AtomicReference<>();
+        Runnable reload = () -> {
+            Task<HadithDetailsDTO> task = new Task<HadithDetailsDTO>() {
+                @Override
+                protected HadithDetailsDTO call() {
+                    return business.hadithDetails().getDetails(hadithId);
+                }
+            };
+            Task<HadithDetailsDTO> previous = current.getAndSet(task);
+            if (previous != null) previous.cancel(true);
+            task.setOnSucceeded(event -> {
+                if (current.compareAndSet(task, null) && panel.getScene() != null) {
+                    panel.display(task.getValue(), getPreferredReaderLanguage(), this::setPreferredReaderLanguage);
+                }
+            });
+            task.setOnFailed(event -> {
+                if (!current.compareAndSet(task, null) || panel.getScene() == null) return;
+                Throwable failure = task.getException();
+                if (failure instanceof RecordNotFoundException) {
+                    panel.message("Hadith unavailable. Go back and choose another. / واپس جا کر دوسری حدیث منتخب کریں۔");
+                } else if (failure instanceof DataAccessException) {
+                    panel.message("Could not load details. Go back and try again. / واپس جا کر دوبارہ کوشش کریں۔");
+                } else {
+                    panel.message("Could not load details. Go back and try again. / واپس جا کر دوبارہ کوشش کریں۔");
+                    ErrorHandler.showUnexpected(panel, failure);
+                }
+            });
+            Thread worker = new Thread(task, "hadith-details-reader");
+            worker.setDaemon(true);
+            worker.start();
         };
-        task.setOnSucceeded(event -> {
-            if (panel.getScene() != null) {
-                panel.display(task.getValue(), getPreferredReaderLanguage(), this::setPreferredReaderLanguage);
-            }
-        });
-        task.setOnFailed(event -> {
-            if (task.getException() instanceof RecordNotFoundException) {
-                panel.message("Hadith unavailable. Go back and choose another. / واپس جا کر دوسری حدیث منتخب کریں۔");
-            } else {
-                Logger.getLogger(MainWindow.class.getName()).log(Level.SEVERE, "Could not load Hadith details", task.getException());
-                panel.message("Could not load details. Go back and try again. / واپس جا کر دوبارہ کوشش کریں۔");
-            }
-        });
         panel.sceneProperty().addListener((source, before, now) -> {
             if (now == null) {
-                task.cancel();
+                Task<HadithDetailsDTO> task = current.getAndSet(null);
+                if (task != null) task.cancel(true);
             }
         });
-        Thread worker = new Thread(task, "hadith-details-reader");
-        worker.setDaemon(true);
-        worker.start();
+        ReaderViewObserver.observe(panel, dataChanges, reload,
+                DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER,
+                DataChangeType.HADITH, DataChangeType.TRANSLATION, DataChangeType.METADATA,
+                DataChangeType.NARRATOR, DataChangeType.TOPIC, DataChangeType.GRADE);
+        showReaderPanel(panel, List.of());
+        reload.run();
     }
 }

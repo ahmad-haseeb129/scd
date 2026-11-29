@@ -1,6 +1,7 @@
 package hadithdb.pl;
 
 import java.util.List;
+import java.util.Objects;
 
 import hadithdb.bll.CollectionBO;
 import hadithdb.bll.IConfirmer;
@@ -21,6 +22,7 @@ import javafx.scene.layout.VBox;
 public class CollectionPanel extends BorderPane {
 
     private final CollectionBO bo;
+    private final DataChangeModel dataChanges;
     private final MainWindow window;
 
     private final TableView<CollectionDTO> table = FxUi.table();
@@ -35,7 +37,12 @@ public class CollectionPanel extends BorderPane {
     private int editingId;
 
     public CollectionPanel(CollectionBO bo, MainWindow window) {
+        this(bo, window, new DataChangeModel());
+    }
+
+    public CollectionPanel(CollectionBO bo, MainWindow window, DataChangeModel dataChanges) {
         this.bo = bo;
+        this.dataChanges = Objects.requireNonNull(dataChanges);
         this.window = window;
 
         TableColumn<CollectionDTO, String> nameColumn = FxUi.column("Name", CollectionDTO::getName);
@@ -93,6 +100,7 @@ public class CollectionPanel extends BorderPane {
             ErrorHandler.showDatabase(this, e);
             return;
         }
+        dataChanges.publish(DataChangeType.COLLECTION);
         loadCollections();
         rows.reveal(c -> c.getId() == savedId);
         bar.saved();
@@ -102,6 +110,7 @@ public class CollectionPanel extends BorderPane {
         IConfirmer confirmer = new FxConfirmer(this);
         try {
             if (bo.deleteCollection(editingId, confirmer)) {
+                dataChanges.publish(DataChangeType.COLLECTION);
                 loadCollections();
             }
         } catch (DataAccessException e) {

@@ -58,7 +58,14 @@ public class HadithMetadataPanel extends VBox {
     private final Label gradeError = FxUi.errorLabel();
     private int gradeAssociationId;
 
+    private final DataChangeModel dataChanges;
+
     public HadithMetadataPanel(BLLFacade business) {
+        this(business, new DataChangeModel());
+    }
+
+    public HadithMetadataPanel(BLLFacade business, DataChangeModel dataChanges) {
+        this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.business = business;
         setSpacing(10);
         setPadding(new Insets(12));
@@ -229,6 +236,7 @@ public class HadithMetadataPanel extends VBox {
             }
             business.hadithNarrators().saveHadithNarrator(
                     new HadithNarratorDTO(narratorAssociationId, hadithId, narrator.getId(), order));
+            dataChanges.publish(DataChangeType.METADATA);
             reloadNarrators();
             clearNarrator();
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
@@ -245,6 +253,7 @@ public class HadithMetadataPanel extends VBox {
             }
             business.hadithTopics().saveHadithTopic(
                     new HadithTopicDTO(topicAssociationId, hadithId, topic.getId()));
+            dataChanges.publish(DataChangeType.METADATA);
             reloadTopics();
             clearTopic();
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
@@ -262,6 +271,7 @@ public class HadithMetadataPanel extends VBox {
             business.hadithGrades().saveHadithGrade(
                     new HadithGradeDTO(gradeAssociationId, hadithId, grade.getId(),
                             authorityField.getText(), citationArea.getText()));
+            dataChanges.publish(DataChangeType.METADATA);
             reloadGrades();
             clearGrade();
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
@@ -278,6 +288,7 @@ public class HadithMetadataPanel extends VBox {
         try {
             if (business.hadithNarrators().deleteHadithNarrator(
                     selected.getId(), namedRemoval("narrator " + narratorName(selected.getNarratorId())))) {
+                dataChanges.publish(DataChangeType.METADATA);
                 reloadNarrators();
                 clearNarrator();
             }
@@ -295,6 +306,7 @@ public class HadithMetadataPanel extends VBox {
         try {
             if (business.hadithTopics().deleteHadithTopic(
                     selected.getId(), namedRemoval("topic " + topicName(selected.getTopicId())))) {
+                dataChanges.publish(DataChangeType.METADATA);
                 reloadTopics();
                 clearTopic();
             }
@@ -313,6 +325,7 @@ public class HadithMetadataPanel extends VBox {
             if (business.hadithGrades().deleteHadithGrade(
                     selected.getId(), namedRemoval("grade " + gradeName(selected.getGradeId())
                             + " attributed to " + selected.getGradingAuthority()))) {
+                dataChanges.publish(DataChangeType.METADATA);
                 reloadGrades();
                 clearGrade();
             }

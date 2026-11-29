@@ -3,13 +3,20 @@ package hadithdb.pl;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
 import hadithdb.bll.BLLFacade;
+import hadithdb.bll.ValidationException;
 import hadithdb.dto.HadithFilterCriteria;
 import hadithdb.dto.HadithSortOrder;
+import hadithdb.exception.DataAccessException;
+import hadithdb.exception.DomainException;
+import hadithdb.exception.RecordNotFoundException;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -28,7 +35,14 @@ public final class HadithFilterPanel extends VBox
         @Override public String toString() { return label; }
     }
 
+    private static final List<DataChangeType> OPTION_TYPES = List.of(
+            DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER,
+            DataChangeType.NARRATOR, DataChangeType.TOPIC, DataChangeType.GRADE);
+
     private final BLLFacade business;
+    private final DataChangeModel dataChanges;
+    private final Map<DataChangeType, Long> loadedRevisions = new EnumMap<>(DataChangeType.class);
+    private final ChangeListener<Number> changeObserver = (obs, old, value) -> refreshIfNeeded();
     private final BiConsumer<HadithFilterCriteria, Boolean> onApply;
     private final ComboBox<Choice> collection = choices("filter-collection");
     private final ComboBox<Choice> book = choices("filter-book");
@@ -54,6 +68,14 @@ public final class HadithFilterPanel extends VBox
     public HadithFilterPanel(BLLFacade business, boolean originalOrder,
             BiConsumer<HadithFilterCriteria, Boolean> onApply, HadithFilterCriteria scope)
     {
+        this(business, originalOrder, onApply, scope, new DataChangeModel());
+    }
+
+    public HadithFilterPanel(BLLFacade business, boolean originalOrder,
+            BiConsumer<HadithFilterCriteria, Boolean> onApply, HadithFilterCriteria scope,
+            DataChangeModel dataChanges)
+    {
+        this.dataChanges = Objects.requireNonNull(dataChanges);
         this.scope = Objects.requireNonNull(scope);
         this.business = Objects.requireNonNull(business);
         this.onApply = Objects.requireNonNull(onApply);
@@ -88,15 +110,41 @@ public final class HadithFilterPanel extends VBox
         apply.setOnAction(event -> submit());
         clear.setOnAction(event -> {
             try { clearSelections(); submit(); }
-            catch (RuntimeException ex) { showError(ex); }
+            catch (ValidationException | RecordNotFoundException | DataAccessException ex) { showError(ex); }
         });
-        // Refresh on demand and when a cached reader screen is reopened.
+        // Dropdown opening is only a retry or stale-state check, not a database poll.
         for (ComboBox<Choice> box : List.of(collection, book, chapter, narrator, topic, grade))
-            box.setOnShowing(event -> reloadOptions());
+            box.setOnShowing(event -> refreshIfNeeded());
         sceneProperty().addListener((obs, oldScene, newScene) -> {
-            if (newScene != null && newScene != oldScene) reloadOptions();
+            if (oldScene != null)
+                for (DataChangeType type : OPTION_TYPES)
+                    dataChanges.revisionProperty(type).removeListener(changeObserver);
+            if (newScene != null)
+            {
+                for (DataChangeType type : OPTION_TYPES)
+                    dataChanges.revisionProperty(type).addListener(changeObserver);
+                refreshIfNeeded();
+            }
         });
         reloadOptions();
+    }
+
+    private void refreshIfNeeded()
+    {
+        if (updating) return;
+        if (!optionsReady)
+        {
+            reloadOptions();
+            return;
+        }
+        for (DataChangeType type : OPTION_TYPES)
+        {
+            if (!Objects.equals(loadedRevisions.get(type), dataChanges.getRevision(type)))
+            {
+                reloadOptions();
+                return;
+            }
+        }
     }
 
     /** Refresh definitions, preserving valid draft selections. Applied results are unchanged. */
@@ -134,11 +182,13 @@ public final class HadithFilterPanel extends VBox
             selectIfPresent(narrator, draft.getNarratorId());
             selectIfPresent(topic, draft.getTopicId());
             selectIfPresent(grade, draft.getGradeId());
+            for (DataChangeType type : OPTION_TYPES)
+                loadedRevisions.put(type, dataChanges.getRevision(type));
             optionsReady = true;
             if (previouslyReady && !draft.equals(criteria()))
                 error.setText("Some selections changed. Apply to update results. / نتائج کے لیے دوبارہ لاگو کریں۔");
         }
-        catch (RuntimeException ex) { showError(ex); }
+        catch (ValidationException | RecordNotFoundException | DataAccessException ex) { optionsReady = false; showError(ex); }
         finally { updating = false; updateHierarchy(); }
     }
 
@@ -153,7 +203,7 @@ public final class HadithFilterPanel extends VBox
                 fill(book, business.reader().bookRows(id(collection)), r -> r.getId(),
                         r -> r.getNumber() + ": " + r.getTitle());
         }
-        catch (RuntimeException ex) { showError(ex); }
+        catch (ValidationException | RecordNotFoundException | DataAccessException ex) { optionsReady = false; showError(ex); }
         finally { updating = false; updateHierarchy(); }
     }
 
@@ -168,7 +218,7 @@ public final class HadithFilterPanel extends VBox
                 fill(chapter, business.reader().chapterRows(id(book)), r -> r.getId(),
                         r -> r.getNumber() + ": " + r.getTitle());
         }
-        catch (RuntimeException ex) { showError(ex); }
+        catch (ValidationException | RecordNotFoundException | DataAccessException ex) { optionsReady = false; showError(ex); }
         finally { updating = false; updateHierarchy(); }
     }
 
@@ -189,7 +239,7 @@ public final class HadithFilterPanel extends VBox
     private static void selectId(ComboBox<Choice> box, int wanted)
     {
         if (!selectIfPresent(box, wanted))
-            throw new IllegalStateException("The browsing scope no longer exists. Reopen the list.");
+            throw new RecordNotFoundException(box.getId().replace("filter-", ""), wanted);
     }
 
     private static boolean selectIfPresent(ComboBox<Choice> box, int wanted)
@@ -247,7 +297,7 @@ public final class HadithFilterPanel extends VBox
         }
         error.setText("");
         try { onApply.accept(criteria(), isOriginalOrder()); }
-        catch (RuntimeException ex) { showError(ex); }
+        catch (ValidationException | RecordNotFoundException | DataAccessException ex) { showError(ex); }
     }
 
     /** Host calls after successful filtering; draft selections are intentionally not cleared. */
@@ -283,7 +333,7 @@ public final class HadithFilterPanel extends VBox
         active.add(name + ": #" + id);
     }
 
-    public void showError(Throwable ex)
+    public void showError(DomainException ex)
     {
         error.setText((ex.getMessage() == null ? "Filtering failed." : ex.getMessage())
                 + " / دوبارہ کوشش کریں۔");

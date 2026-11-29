@@ -37,8 +37,16 @@ public class GlossaryPanel extends BorderPane
 
     private final Font glossaryFont = UiFonts.pickArabicFont();
 
+    private final DataChangeModel dataChanges;
+
     public GlossaryPanel(GlossaryBO bo, int bookId, int chapterId)
     {
+        this(bo, bookId, chapterId, new DataChangeModel());
+    }
+
+    public GlossaryPanel(GlossaryBO bo, int bookId, int chapterId, DataChangeModel dataChanges)
+    {
+        this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.bo = bo;
         this.bookId = bookId;
         this.chapterId = chapterId;
@@ -111,6 +119,7 @@ public class GlossaryPanel extends BorderPane
             ErrorHandler.showDatabase(this, e);
             return;
         }
+        dataChanges.publish(DataChangeType.GLOSSARY);
         loadEntries();
         rows.reveal(g -> g.getId() == savedId);
         bar.saved();
@@ -123,6 +132,7 @@ public class GlossaryPanel extends BorderPane
         {
             if (bo.deleteEntry(editingId, confirmer))
             {
+                dataChanges.publish(DataChangeType.GLOSSARY);
                 loadEntries();
             }
         }

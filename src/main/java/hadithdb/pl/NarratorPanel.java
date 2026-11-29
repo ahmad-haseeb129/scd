@@ -1,6 +1,7 @@
 package hadithdb.pl;
 
 import java.util.List;
+import java.util.Objects;
 
 import hadithdb.bll.IConfirmer;
 import hadithdb.bll.NarratorBO;
@@ -21,6 +22,7 @@ import javafx.scene.text.Font;
 public class NarratorPanel extends BorderPane {
 
     private final NarratorBO bo;
+    private final DataChangeModel dataChanges;
     private final Font arabicFont = UiFonts.pickArabicFont();
 
     private final TableView<NarratorDTO> table = FxUi.table();
@@ -35,7 +37,12 @@ public class NarratorPanel extends BorderPane {
     private int editingId;
 
     public NarratorPanel(NarratorBO bo) {
+        this(bo, new DataChangeModel());
+    }
+
+    public NarratorPanel(NarratorBO bo, DataChangeModel dataChanges) {
         this.bo = bo;
+        this.dataChanges = Objects.requireNonNull(dataChanges);
 
         table.getColumns().add(FxUi.column("Display name", NarratorDTO::getDisplayName));
         TableColumn<NarratorDTO, String> arabicColumn = FxUi.column("Arabic name", NarratorDTO::getArabicName);
@@ -86,6 +93,7 @@ public class NarratorPanel extends BorderPane {
             ErrorHandler.showDatabase(this, e);
             return;
         }
+        dataChanges.publish(DataChangeType.NARRATOR);
         loadNarrators();
         rows.reveal(n -> n.getId() == savedId);
         bar.saved();
@@ -95,6 +103,7 @@ public class NarratorPanel extends BorderPane {
         IConfirmer confirmer = new FxConfirmer(this);
         try {
             if (bo.deleteNarrator(editingId, confirmer)) {
+                dataChanges.publish(DataChangeType.NARRATOR);
                 loadNarrators();
             }
         } catch (DataAccessException e) {

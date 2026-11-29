@@ -63,11 +63,23 @@ public class HadithPanel extends BorderPane {
     private final Button translationsButton = button("Manage translations", true);
     private final FormBar hadithBar;
 
+    private final DataChangeModel dataChanges;
+
     public HadithPanel(BLLFacade business, int chapterId) {
-        this(business.hadith(), business.translations(), business, chapterId);
+        this(business, chapterId, new DataChangeModel());
+    }
+
+    public HadithPanel(BLLFacade business, int chapterId, DataChangeModel dataChanges) {
+        this(business.hadith(), business.translations(), business, chapterId, dataChanges);
     }
 
     public HadithPanel(HadithBO hadithBO, TranslationBO translationBO, BLLFacade business, int chapterId) {
+        this(hadithBO, translationBO, business, chapterId, new DataChangeModel());
+    }
+
+    private HadithPanel(HadithBO hadithBO, TranslationBO translationBO, BLLFacade business,
+            int chapterId, DataChangeModel dataChanges) {
+        this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.hadithBO = hadithBO;
         this.chapterId = chapterId;
         setPadding(new Insets(24, 28, 24, 28));
@@ -106,8 +118,8 @@ public class HadithPanel extends BorderPane {
 
         hadithBar = new FormBar("Hadith", this::saveHadith, this::deleteHadith, this::showList);
         hadithBar.cancelOnEscape(this);
-        translationView = new TranslationManagementView(translationBO, () -> openHadith(editingHadithId));
-        metadataView = new HadithMetadataPanel(business);
+        translationView = new TranslationManagementView(translationBO, () -> openHadith(editingHadithId), dataChanges);
+        metadataView = new HadithMetadataPanel(business, dataChanges);
         buildMetadataPage();
         metadataButton.setOnAction(e -> openMetadata());
         translationsButton.setOnAction(e -> {
@@ -280,6 +292,7 @@ public class HadithPanel extends BorderPane {
             ErrorHandler.showDatabase(this, e);
             return;
         }
+        dataChanges.publish(DataChangeType.HADITH);
         hadithRows.setAll(hadithBO.listHadith(chapterId));
         openHadith(savedId);
         hadithBar.saved();
@@ -288,7 +301,10 @@ public class HadithPanel extends BorderPane {
     private void deleteHadith() {
         if (editingHadithId <= 0) return;
         try {
-            if (hadithBO.deleteHadith(editingHadithId, new FxConfirmer(this))) loadHadith();
+            if (hadithBO.deleteHadith(editingHadithId, new FxConfirmer(this))) {
+                dataChanges.publish(DataChangeType.HADITH);
+                loadHadith();
+            }
         } catch (RecordNotFoundException e) {
             ErrorHandler.showNotFound(this, e);
             loadHadith();

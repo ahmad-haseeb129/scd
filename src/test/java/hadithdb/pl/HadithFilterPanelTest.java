@@ -13,9 +13,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import hadithdb.bll.BLLFacade;
 import hadithdb.dal.DALFacade;
 import hadithdb.dto.*;
+import hadithdb.exception.DataAccessException;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.control.ComboBoxBase;
+import javafx.scene.Scene;
+import javafx.scene.layout.VBox;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -118,18 +121,96 @@ class HadithFilterPanelTest
         });
     }
 
-    @Test void openingDropdownAutomaticallyRefreshesOptionsWithoutResettingSelections() throws Exception
+    @Test void observedChangeRefreshesOptionsWithoutResettingSelections() throws Exception
+    {
+        fx(() -> {
+            Data data = new Data();
+            DataChangeModel changes = new DataChangeModel();
+            HadithFilterPanel panel = observedPanel(data, changes);
+            VBox root = new VBox(panel);
+            Scene scene = new Scene(root);
+            try {
+                box(panel, "topic").getSelectionModel().select(1);
+                data.extraTopic = true;
+                changes.publish(DataChangeType.TOPIC);
+                assertEquals(3, box(panel, "topic").getItems().size());
+                assertEquals(5, panel.criteria().getTopicId());
+                assertTrue(panel.isOriginalOrder());
+            } finally { root.getChildren().clear(); }
+            return null;
+        });
+    }
+
+    @Test void unchangedDropdownDoesNotQueryAndFailedRefreshCanRetry() throws Exception
+    {
+        fx(() -> {
+            Data data = new Data();
+            DataChangeModel changes = new DataChangeModel();
+            HadithFilterPanel panel = observedPanel(data, changes);
+            assertNull(panel.lookup("#filter-reload"));
+            int before = data.topicReads;
+            Event.fireEvent(box(panel, "topic"), new Event(ComboBoxBase.ON_SHOWING));
+            assertEquals(before, data.topicReads);
+            data.collectionFailure = new DataAccessException("Offline", null);
+            panel.reloadOptions();
+            data.collectionFailure = null;
+            data.extraTopic = true;
+            Event.fireEvent(box(panel, "topic"), new Event(ComboBoxBase.ON_SHOWING));
+            assertEquals(3, box(panel, "topic").getItems().size());
+            return null;
+        });
+    }
+
+    @Test void detachedPanelCatchesUpOnceAndResubscribes() throws Exception
+    {
+        fx(() -> {
+            Data data = new Data();
+            DataChangeModel changes = new DataChangeModel();
+            HadithFilterPanel panel = observedPanel(data, changes);
+            VBox root = new VBox(panel);
+            Scene scene = new Scene(root);
+            try {
+                root.getChildren().clear();
+                int before = data.topicReads;
+                data.extraTopic = true;
+                changes.publish(DataChangeType.TOPIC);
+                changes.publish(DataChangeType.TOPIC);
+                assertEquals(before, data.topicReads);
+                root.getChildren().add(panel);
+                assertEquals(before + 1, data.topicReads);
+                assertEquals(3, box(panel, "topic").getItems().size());
+                changes.publish(DataChangeType.TOPIC);
+                assertEquals(before + 2, data.topicReads);
+            } finally { root.getChildren().clear(); }
+            return null;
+        });
+    }
+
+    private static HadithFilterPanel observedPanel(Data data, DataChangeModel changes)
+    {
+        return new HadithFilterPanel(new BLLFacade(data), true, (c, o) -> {},
+                HadithFilterCriteria.builder().build(), changes);
+    }
+
+    @Test void reloadReportsExpectedDatabaseFailure() throws Exception
     {
         fx(() -> {
             Data data = new Data();
             HadithFilterPanel panel = new HadithFilterPanel(new BLLFacade(data), true, (c, o) -> {});
-            assertNull(panel.lookup("#filter-reload"));
-            box(panel, "topic").getSelectionModel().select(1);
-            data.extraTopic = true;
-            Event.fireEvent(box(panel, "topic"), new Event(ComboBoxBase.ON_SHOWING));
-            assertEquals(3, box(panel, "topic").getItems().size());
-            assertEquals(5, panel.criteria().getTopicId());
-            assertTrue(panel.isOriginalOrder());
+            data.collectionFailure = new DataAccessException("Test database failure", null);
+            panel.reloadOptions();
+            assertTrue(((Label) panel.lookup("#filter-error")).getText().contains("Test database failure"));
+            return null;
+        });
+    }
+
+    @Test void reloadDoesNotSwallowUnexpectedProgrammingFailure() throws Exception
+    {
+        fx(() -> {
+            Data data = new Data();
+            HadithFilterPanel panel = new HadithFilterPanel(new BLLFacade(data), true, (c, o) -> {});
+            data.collectionFailure = new IllegalStateException("Unexpected failure");
+            assertSame(data.collectionFailure, assertThrows(IllegalStateException.class, panel::reloadOptions));
             return null;
         });
     }
@@ -154,14 +235,19 @@ class HadithFilterPanelTest
     private static class Data extends DALFacade
     {
         boolean extraTopic;
+        int topicReads;
+        RuntimeException collectionFailure;
         Data() { super(null, null, null, null, null, null, null); }
-        @Override public List<CollectionDTO> getAllCollections() { return List.of(getCollectionById(1)); }
+        @Override public List<CollectionDTO> getAllCollections() {
+            if (collectionFailure != null) throw collectionFailure;
+            return List.of(getCollectionById(1));
+        }
         @Override public CollectionDTO getCollectionById(int id) { return new CollectionDTO(1, "Collection", "", "", "", ""); }
         @Override public List<BookDTO> getBooksByCollection(int id) { return List.of(getBookById(2)); }
         @Override public BookDTO getBookById(int id) { return new BookDTO(2, 1, 1, "Book", ""); }
         @Override public List<ChapterDTO> getChaptersByBook(int id) { return List.of(new ChapterDTO(3, 2, 1, "Chapter", "")); }
         @Override public List<NarratorDTO> getAllNarrators() { return List.of(new NarratorDTO(4, "Narrator", "", "", "", "")); }
-        @Override public List<TopicDTO> getAllTopics() { return extraTopic ? List.of(new TopicDTO(5, "Patience", ""), new TopicDTO(7, "Mercy", ""))
+        @Override public List<TopicDTO> getAllTopics() { topicReads++; return extraTopic ? List.of(new TopicDTO(5, "Patience", ""), new TopicDTO(7, "Mercy", ""))
                 : List.of(new TopicDTO(5, "Patience", "")); }
         @Override public List<GradeDefinitionDTO> getAllGradeDefinitions() { return List.of(new GradeDefinitionDTO(6, "Sahih", "")); }
     }

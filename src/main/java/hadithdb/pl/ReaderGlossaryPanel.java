@@ -59,10 +59,24 @@ public class ReaderGlossaryPanel extends BorderPane
         setTop(FxUi.pageHeader(heading, rows.field()));
         setCenter(table);
         BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
-        if (!entries.isEmpty())
-        {
-            setBottom(buildExplanationBox());
-        }
+        VBox explanation = buildExplanationBox();
+        explanation.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(table.getItems()));
+        explanation.managedProperty().bind(explanation.visibleProperty());
+        setBottom(explanation);
+    }
+
+    void replaceEntries(List<GlossaryEntryDTO> entries)
+    {
+        GlossaryEntryDTO selected = table.getSelectionModel().getSelectedItem();
+        rows.setAll(entries);
+        table.getSelectionModel().clearSelection();
+        if (selected != null)
+            for (GlossaryEntryDTO entry : table.getItems())
+                if (entry.getId() == selected.getId())
+                {
+                    table.getSelectionModel().select(entry);
+                    break;
+                }
     }
 
     void setBackAction(Runnable action)
