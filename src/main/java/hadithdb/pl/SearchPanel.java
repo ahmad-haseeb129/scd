@@ -439,7 +439,7 @@ public class SearchPanel extends BorderPane
             view.applied = criteria;
             view.emptyMessage = rows.isEmpty()
                     ? "No matching Hadith. Revise or clear filters. / کوئی نتیجہ نہیں۔ فلٹر تبدیل کریں۔" : "";
-            view.filters.showResult(criteria, rows.size());
+            view.filters.showResult(criteria, rows.size(), originalOrder);
         });
     }
 

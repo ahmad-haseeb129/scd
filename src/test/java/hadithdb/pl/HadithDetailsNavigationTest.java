@@ -1,6 +1,12 @@
 package hadithdb.pl;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -8,6 +14,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,21 +22,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import hadithdb.bll.BLLFacade;
-import hadithdb.dto.BrowseRow;
-import hadithdb.dto.HadithFilterCriteria;
-import hadithdb.dto.TopicDTO;
-import hadithdb.dto.NarratorDTO;
-import hadithdb.dto.GradeDefinitionDTO;
-import hadithdb.dto.HadithSummaryDTO;
-import hadithdb.dto.SearchRecordDTO;
-import hadithdb.dto.SearchTextDTO;
-import hadithdb.dto.HadithDetailsDTO;
 import hadithdb.dal.DALFacade;
 import hadithdb.dto.BookDTO;
+import hadithdb.dto.BrowseRow;
 import hadithdb.dto.ChapterDTO;
 import hadithdb.dto.CollectionDTO;
 import hadithdb.dto.DailyHadithDTO;
+import hadithdb.dto.GradeDefinitionDTO;
 import hadithdb.dto.HadithDTO;
+import hadithdb.dto.HadithDetailsDTO;
+import hadithdb.dto.HadithFilterCriteria;
+import hadithdb.dto.HadithSummaryDTO;
+import hadithdb.dto.NarratorDTO;
+import hadithdb.dto.SearchRecordDTO;
+import hadithdb.dto.SearchTextDTO;
+import hadithdb.dto.TopicDTO;
 import hadithdb.dto.TranslationDTO;
 import javafx.application.Platform;
 import javafx.geometry.NodeOrientation;
@@ -39,8 +46,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TitledPane;
+import javafx.scene.control.ToggleButton;
 import javafx.stage.Stage;
 
 @EnabledIfSystemProperty(named = "uc11.gui.tests", matches = "true")

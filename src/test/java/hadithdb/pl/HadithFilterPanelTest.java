@@ -14,6 +14,8 @@ import hadithdb.bll.BLLFacade;
 import hadithdb.dal.DALFacade;
 import hadithdb.dto.*;
 import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -97,6 +99,41 @@ class HadithFilterPanelTest
         });
     }
 
+    @Test void reloadKeepsValidSelectionsAndAppliedSort() throws Exception
+    {
+        fx(() -> {
+            HadithFilterPanel panel = panel();
+            box(panel, "collection").getSelectionModel().select(1);
+            box(panel, "book").getSelectionModel().select(1);
+            box(panel, "chapter").getSelectionModel().select(1);
+            box(panel, "topic").getSelectionModel().select(1);
+            box(panel, "sort").getSelectionModel().select(2);
+            HadithFilterCriteria applied = panel.criteria();
+            panel.showResult(applied, 2, false);
+            panel.reloadOptions();
+            assertEquals(applied, panel.criteria());
+            box(panel, "sort").getSelectionModel().select(0);
+            assertTrue(((Label) panel.lookup("#filter-status")).getText().contains("Hadith reference"));
+            return null;
+        });
+    }
+
+    @Test void openingDropdownAutomaticallyRefreshesOptionsWithoutResettingSelections() throws Exception
+    {
+        fx(() -> {
+            Data data = new Data();
+            HadithFilterPanel panel = new HadithFilterPanel(new BLLFacade(data), true, (c, o) -> {});
+            assertNull(panel.lookup("#filter-reload"));
+            box(panel, "topic").getSelectionModel().select(1);
+            data.extraTopic = true;
+            Event.fireEvent(box(panel, "topic"), new Event(ComboBoxBase.ON_SHOWING));
+            assertEquals(3, box(panel, "topic").getItems().size());
+            assertEquals(5, panel.criteria().getTopicId());
+            assertTrue(panel.isOriginalOrder());
+            return null;
+        });
+    }
+
     private static HadithFilterPanel panel()
     {
         return new HadithFilterPanel(new BLLFacade(new Data()), true, (c, o) -> {});
@@ -116,6 +153,7 @@ class HadithFilterPanelTest
 
     private static class Data extends DALFacade
     {
+        boolean extraTopic;
         Data() { super(null, null, null, null, null, null, null); }
         @Override public List<CollectionDTO> getAllCollections() { return List.of(getCollectionById(1)); }
         @Override public CollectionDTO getCollectionById(int id) { return new CollectionDTO(1, "Collection", "", "", "", ""); }
@@ -123,7 +161,8 @@ class HadithFilterPanelTest
         @Override public BookDTO getBookById(int id) { return new BookDTO(2, 1, 1, "Book", ""); }
         @Override public List<ChapterDTO> getChaptersByBook(int id) { return List.of(new ChapterDTO(3, 2, 1, "Chapter", "")); }
         @Override public List<NarratorDTO> getAllNarrators() { return List.of(new NarratorDTO(4, "Narrator", "", "", "", "")); }
-        @Override public List<TopicDTO> getAllTopics() { return List.of(new TopicDTO(5, "Patience", "")); }
+        @Override public List<TopicDTO> getAllTopics() { return extraTopic ? List.of(new TopicDTO(5, "Patience", ""), new TopicDTO(7, "Mercy", ""))
+                : List.of(new TopicDTO(5, "Patience", "")); }
         @Override public List<GradeDefinitionDTO> getAllGradeDefinitions() { return List.of(new GradeDefinitionDTO(6, "Sahih", "")); }
     }
 }

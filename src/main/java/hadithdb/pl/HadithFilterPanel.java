@@ -75,12 +75,10 @@ public final class HadithFilterPanel extends VBox
         apply.setId("filter-apply");
         Button clear = new Button("Clear filters / فلٹر ختم کریں");
         clear.setId("filter-clear");
-        Button reload = new Button("Reload options / دوبارہ لوڈ کریں");
-        reload.setId("filter-reload");
         status.setId("filter-status");
         status.setWrapText(true);
         error.setId("filter-error");
-        getChildren().addAll(form, FxUi.buttonRow(apply, clear, reload), status, error);
+        getChildren().addAll(form, FxUi.buttonRow(apply, clear), status, error);
         collection.valueProperty().addListener((obs, old, value) -> {
             if (!updating) loadBooks();
         });
@@ -92,13 +90,20 @@ public final class HadithFilterPanel extends VBox
             try { clearSelections(); submit(); }
             catch (RuntimeException ex) { showError(ex); }
         });
-        reload.setOnAction(event -> reloadOptions());
+        // Refresh on demand and when a cached reader screen is reopened.
+        for (ComboBox<Choice> box : List.of(collection, book, chapter, narrator, topic, grade))
+            box.setOnShowing(event -> reloadOptions());
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null && newScene != oldScene) reloadOptions();
+        });
         reloadOptions();
     }
 
-    /** Refresh definitions; reset selections to avoid keeping stale IDs. */
+    /** Refresh definitions, preserving valid draft selections. Applied results are unchanged. */
     public void reloadOptions()
     {
+        HadithFilterCriteria draft = criteria();
+        boolean previouslyReady = optionsReady;
         updating = true;
         optionsReady = false;
         error.setText("");
@@ -111,7 +116,27 @@ public final class HadithFilterPanel extends VBox
             fill(topic, business.topics().listTopics(), r -> r.getId(), r -> r.getName());
             fill(grade, business.grades().listGradeDefinitions(), r -> r.getId(), r -> r.getLabel());
             restoreScope();
+            if (scope.getCollectionId() == 0) selectIfPresent(collection, draft.getCollectionId());
+            if (scope.getBookId() == 0 && id(collection) > 0)
+            {
+                reset(book);
+                fill(book, business.reader().bookRows(id(collection)), r -> r.getId(),
+                        r -> r.getNumber() + ": " + r.getTitle());
+                selectIfPresent(book, draft.getBookId());
+            }
+            if (scope.getChapterId() == 0 && id(book) > 0)
+            {
+                reset(chapter);
+                fill(chapter, business.reader().chapterRows(id(book)), r -> r.getId(),
+                        r -> r.getNumber() + ": " + r.getTitle());
+                selectIfPresent(chapter, draft.getChapterId());
+            }
+            selectIfPresent(narrator, draft.getNarratorId());
+            selectIfPresent(topic, draft.getTopicId());
+            selectIfPresent(grade, draft.getGradeId());
             optionsReady = true;
+            if (previouslyReady && !draft.equals(criteria()))
+                error.setText("Some selections changed. Apply to update results. / نتائج کے لیے دوبارہ لاگو کریں۔");
         }
         catch (RuntimeException ex) { showError(ex); }
         finally { updating = false; updateHierarchy(); }
@@ -163,9 +188,15 @@ public final class HadithFilterPanel extends VBox
 
     private static void selectId(ComboBox<Choice> box, int wanted)
     {
+        if (!selectIfPresent(box, wanted))
+            throw new IllegalStateException("The browsing scope no longer exists. Reopen the list.");
+    }
+
+    private static boolean selectIfPresent(ComboBox<Choice> box, int wanted)
+    {
         for (Choice choice : box.getItems())
-            if (choice.id == wanted) { box.getSelectionModel().select(choice); return; }
-        throw new IllegalStateException("The browsing scope no longer exists. Reopen the list.");
+            if (choice.id == wanted) { box.getSelectionModel().select(choice); return true; }
+        return false;
     }
 
     private void updateHierarchy()
@@ -207,7 +238,13 @@ public final class HadithFilterPanel extends VBox
 
     private void submit()
     {
-        if (!optionsReady) { error.setText("Reload filter options first. / پہلے فلٹر دوبارہ لوڈ کریں۔"); return; }
+        if (!optionsReady)
+        {
+            reloadOptions();
+            if (!optionsReady) return;
+            error.setText("Options refreshed. Review selections and apply again. / فلٹر دیکھ کر دوبارہ لاگو کریں۔");
+            return;
+        }
         error.setText("");
         try { onApply.accept(criteria(), isOriginalOrder()); }
         catch (RuntimeException ex) { showError(ex); }
@@ -215,6 +252,11 @@ public final class HadithFilterPanel extends VBox
 
     /** Host calls after successful filtering; draft selections are intentionally not cleared. */
     public void showResult(HadithFilterCriteria applied, int count)
+    {
+        showResult(applied, count, isOriginalOrder());
+    }
+
+    public void showResult(HadithFilterCriteria applied, int count, boolean originalOrder)
     {
         List<String> active = new ArrayList<>();
         if (scope.getCollectionId() == 0) describe(active, "Collection", collection, applied.getCollectionId());
@@ -224,7 +266,9 @@ public final class HadithFilterPanel extends VBox
         describe(active, "Topic", topic, applied.getTopicId());
         describe(active, "Grade", grade, applied.getGradeId());
         status.setText("Active filters / فعال فلٹر: " + (active.isEmpty() ? "None / کوئی نہیں" : String.join(", ", active))
-                + " | Results / نتائج: " + count
+                + " | Applied sort / لاگو ترتیب: " + sort.getItems().get(originalOrder ? 0
+                        : applied.getSortOrder() == HadithSortOrder.HADITH_REFERENCE ? 2 : 1)
+                + " | Metadata matches / نتائج: " + count
                 + (count == 0 ? " — No matches. Revise or clear filters. / کوئی نتیجہ نہیں۔ فلٹر تبدیل کریں۔" : ""));
         error.setText("");
     }

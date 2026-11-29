@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -120,6 +121,10 @@ public class BrowsePanel extends BorderPane
         section.setId("browse-filters");
         table.setId("browse-hadith-results");
         section.setExpanded(false);
+        int[] activeCount = {0};
+        int[] metadataCount = {items.size()};
+        table.getItems().addListener((ListChangeListener<BrowseRow>) change ->
+                section.setText(filterTitle(activeCount[0], metadataCount[0], table.getItems().size())));
         HadithFilterPanel[] holder = new HadithFilterPanel[1];
         holder[0] = new HadithFilterPanel(business, true, (criteria, originalOrder) ->
         {
@@ -142,12 +147,14 @@ public class BrowsePanel extends BorderPane
                     BrowseRow row = originals.get(summary.getHadithId());
                     if (row != null) matches.add(row);
                 }
+                activeCount[0] = holder[0].activeFilterCount(criteria);
+                metadataCount[0] = matches.size();
                 rows.setAll(matches);
                 if (selected != null && table.getItems().contains(selected))
                     table.getSelectionModel().select(selected);
                 else table.getSelectionModel().clearSelection();
-                holder[0].showResult(criteria, matches.size());
-                section.setText(filterTitle(holder[0].activeFilterCount(criteria), matches.size()));
+                holder[0].showResult(criteria, matches.size(), originalOrder);
+                section.setText(filterTitle(activeCount[0], metadataCount[0], table.getItems().size()));
                 filtering.set(false);
             });
             task.setOnFailed(event ->
@@ -163,7 +170,7 @@ public class BrowsePanel extends BorderPane
         HadithFilterPanel panel = holder[0];
         HadithFilterCriteria initial = scope;
         panel.showResult(initial, items.size());
-        section.setText(filterTitle(0, items.size()));
+        section.setText(filterTitle(0, items.size(), table.getItems().size()));
         ScrollPane scroll = new ScrollPane(panel);
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(240);
@@ -175,10 +182,11 @@ public class BrowsePanel extends BorderPane
         return section;
     }
 
-    private static String filterTitle(int activeCount, int count)
+    private static String filterTitle(int activeCount, int count, int visible)
     {
         return "Filter and sort / فلٹر اور ترتیب — " + activeCount
-                + " active | " + count + " results";
+                + " active | " + count + " results"
+                + (visible == count ? "" : " | " + visible + " shown / دکھائے گئے");
     }
 
     // ---------- table ----------
