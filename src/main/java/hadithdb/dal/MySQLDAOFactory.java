@@ -86,4 +86,9 @@ public class MySQLDAOFactory extends AbstractDAOFactory {
     public ISearchDAO createSearchDAO() {
         return new SearchDAO();
     }
+
+    @Override
+    public IHadithFilterDAO createHadithFilterDAO() {
+        return new HadithFilterDAO();
+    }
 }

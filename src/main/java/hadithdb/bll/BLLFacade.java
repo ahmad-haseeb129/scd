@@ -21,6 +21,7 @@ public class BLLFacade {
     private final ReaderBO reader;
     private final HadithDetailsBO hadithDetails;
     private final HadithSearchBO search;
+    private final HadithFilterBO filter;
     private final DailyHadithBO dailyHadith;
 
     public BLLFacade(IDALFacade dal) {
@@ -43,6 +44,7 @@ public class BLLFacade {
         reader = new ReaderBO(dal);
         hadithDetails = new HadithDetailsBO(dal);
         search = new HadithSearchBO(dal);
+        filter = new HadithFilterBO(dal);
         dailyHadith = new DailyHadithBO(dal, clock);
     }
 
@@ -108,6 +110,10 @@ public class BLLFacade {
 
     public HadithDetailsBO hadithDetails() {
         return hadithDetails;
+    }
+
+    public HadithFilterBO filter() {
+        return filter;
     }
 
     public HadithSearchBO search() {

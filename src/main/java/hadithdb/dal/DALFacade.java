@@ -18,6 +18,7 @@ import hadithdb.dto.HadithTopicDTO;
 import hadithdb.dto.NarratorDTO;
 import hadithdb.dto.TopicDTO;
 import hadithdb.dto.TranslationDTO;
+import hadithdb.dto.HadithFilterCriteria;
 import hadithdb.dto.SearchRecordDTO;
 import hadithdb.dto.SearchTextDTO;
 import hadithdb.exception.ConfigurationException;
@@ -43,6 +44,7 @@ public class DALFacade implements IDALFacade
     private final IDailyHadithDAO dailyHadithDAO;
     private final IHadithDetailsDAO hadithDetailsDAO;
     private final ISearchDAO searchDAO;
+    private final IHadithFilterDAO hadithFilterDAO;
 
     public DALFacade(
             ICollectionDAO collectionDAO, 
@@ -176,8 +178,35 @@ public class DALFacade implements IDALFacade
             IHadithDetailsDAO hadithDetailsDAO,
             ISearchDAO searchDAO)
     {
+        this(collectionDAO, bookDAO, chapterDAO, hadithDAO, translationDAO,
+             glossaryDAO, impactDAO, topics, grades, impact, narratorDAO,
+             hadithNarratorDAO, hadithTopicDAO, hadithGradeDAO, dailyHadithDAO,
+             hadithDetailsDAO, searchDAO, null);
+    }
+
+    public DALFacade(
+            ICollectionDAO collectionDAO,
+            IBookDAO bookDAO,
+            IChapterDAO chapterDAO,
+            IHadithDAO hadithDAO,
+            ITranslationDAO translationDAO,
+            IGlossaryDAO glossaryDAO,
+            IDeletionImpactDAO impactDAO,
+            ITopicDAO topics,
+            IGradeDefinitionDAO grades,
+            IClassificationImpactDAO impact,
+            INarratorDAO narratorDAO,
+            IHadithNarratorDAO hadithNarratorDAO,
+            IHadithTopicDAO hadithTopicDAO,
+            IHadithGradeDAO hadithGradeDAO,
+            IDailyHadithDAO dailyHadithDAO,
+            IHadithDetailsDAO hadithDetailsDAO,
+            ISearchDAO searchDAO,
+            IHadithFilterDAO hadithFilterDAO)
+    {
         this.hadithDetailsDAO = hadithDetailsDAO;
         this.searchDAO = searchDAO;
+        this.hadithFilterDAO = hadithFilterDAO;
         this.dailyHadithDAO = dailyHadithDAO;
         this.hadithNarratorDAO = hadithNarratorDAO;
         this.hadithTopicDAO = hadithTopicDAO;
@@ -214,7 +243,8 @@ public class DALFacade implements IDALFacade
             factory.createHadithGradeDAO(),
             factory.createDailyHadithDAO(),
             factory.createHadithDetailsDAO(),
-            factory.createSearchDAO()
+            factory.createSearchDAO(),
+            factory.createHadithFilterDAO()
         );
     }
 
@@ -800,6 +830,17 @@ public class DALFacade implements IDALFacade
     public List<SearchTextDTO> getTextsByLanguage(String language)
     {
         return searchDAO().getTextsByLanguage(language);
+    }
+
+    // UC-10: read-only filtering
+    @Override
+    public List<SearchRecordDTO> findMatchingHadith(HadithFilterCriteria criteria)
+    {
+        if (hadithFilterDAO == null)
+        {
+            throw new ConfigurationException("The Hadith filter DAO is not configured.", null);
+        }
+        return hadithFilterDAO.findMatchingHadith(criteria);
     }
 
     private ISearchDAO searchDAO()

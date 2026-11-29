@@ -279,7 +279,7 @@ public class HadithSearchBO
     }
 
     /** For example "Collection > Book 1: Title > Chapter 2: Title". */
-    private static String location(SearchRecordDTO record)
+    static String location(SearchRecordDTO record)
     {
         return record.getCollectionName() + " > Book " + record.getBookNumber() + ": " + record.getBookTitle()
                 + " > Chapter " + record.getChapterNumber() + ": " + record.getChapterTitle();

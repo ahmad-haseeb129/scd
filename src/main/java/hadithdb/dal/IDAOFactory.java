@@ -36,4 +36,6 @@ public interface IDAOFactory {
     IHadithDetailsDAO createHadithDetailsDAO();
 
     ISearchDAO createSearchDAO();
+
+    IHadithFilterDAO createHadithFilterDAO();
 }
