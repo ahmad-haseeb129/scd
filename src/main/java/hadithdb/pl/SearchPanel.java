@@ -18,6 +18,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
@@ -28,6 +30,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 
 import hadithdb.bll.HadithSearchBO;
+import hadithdb.bll.BLLFacade;
+import hadithdb.dto.HadithFilterCriteria;
 import hadithdb.bll.ValidationException;
 import hadithdb.dto.HadithSummaryDTO;
 import hadithdb.exception.DataAccessException;
@@ -72,11 +76,34 @@ public class SearchPanel extends BorderPane
     private static final class View
     {
         private List<HadithSummaryDTO> rows = new ArrayList<>();
+        private List<HadithSummaryDTO> originalRows;
+        private HadithFilterPanel filters;
+        private HadithFilterCriteria applied = HadithFilterCriteria.builder().build();
+
+        private void reset()
+        {
+            rows = new ArrayList<>();
+            originalRows = null;
+            filters = null;
+            applied = HadithFilterCriteria.builder().build();
+            status = "";
+            emptyMessage = "";
+        }
+
+        private void setResults(List<HadithSummaryDTO> result)
+        {
+            reset();
+            originalRows = List.copyOf(result);
+            rows = originalRows;
+        }
         private String status = "";
         private String emptyMessage = "";
     }
 
     private final HadithSearchBO bo;
+    private final BLLFacade business;
+    private final TitledPane filterSection = new TitledPane();
+    private final ScrollPane filterScroll = new ScrollPane();
     private final Consumer<Integer> onOpenHadith;
 
     private final RadioButton textMode = new RadioButton(MODE_TEXT);
@@ -121,7 +148,13 @@ public class SearchPanel extends BorderPane
      */
     public SearchPanel(HadithSearchBO bo, Consumer<Integer> onOpenHadith)
     {
+        this(bo, onOpenHadith, null);
+    }
+
+    public SearchPanel(HadithSearchBO bo, Consumer<Integer> onOpenHadith, BLLFacade business)
+    {
         this.bo = bo;
+        this.business = business;
         this.onOpenHadith = onOpenHadith;
 
         textForm = buildTextForm();
@@ -148,7 +181,15 @@ public class SearchPanel extends BorderPane
         modeRow.setAlignment(Pos.CENTER_LEFT);
 
         errorLabel.setFont(UiFonts.arabicCapable(14));
-        VBox top = new VBox(8, FxUi.pageHeader(TITLE, modeRow), textForm, similarForm, errorLabel);
+        filterSection.setId("search-filters");
+        filterSection.setText("Filter and sort / فلٹر اور ترتیب");
+        filterSection.setExpanded(false);
+        filterScroll.setFitToWidth(true);
+        filterScroll.setPrefViewportHeight(240);
+        filterScroll.setMaxHeight(260);
+        filterSection.setContent(filterScroll);
+        filterSection.disableProperty().bind(busy);
+        VBox top = new VBox(8, FxUi.pageHeader(TITLE, modeRow), textForm, similarForm, errorLabel, filterSection);
 
         statusLabel.setFont(UiFonts.arabicCapable(14));
         statusLabel.setWrapText(true);
@@ -170,6 +211,7 @@ public class SearchPanel extends BorderPane
         table.setId("search-results");
         openButton.setId("search-open");
         findSimilarButton.setId("search-find-similar");
+        findButton.setId("search-similar-submit");
         wireActions();
         applyMode();
     }
@@ -205,9 +247,7 @@ public class SearchPanel extends BorderPane
         languageBox.getItems().setAll(languages);
         String keep = chosenLanguage != null && languages.contains(chosenLanguage) ? chosenLanguage : languages.get(0);
         languageBox.setValue(keep);
-        similarView.rows = new ArrayList<>();
-        similarView.status = "";
-        similarView.emptyMessage = "";
+        similarView.reset();
         errorLabel.setText(" ");
         sourceLabel.setText(SOURCE + sourceNumber + "  \u2014  " + sourceReference);
         similarMode.setSelected(true);
@@ -270,6 +310,7 @@ public class SearchPanel extends BorderPane
         all.add(matchedColumn);
         for (TableColumn<HadithSummaryDTO, String> column : all)
         {
+            column.setSortable(false);
             UiText.column(column);
             table.getColumns().add(column);
         }
@@ -351,9 +392,55 @@ public class SearchPanel extends BorderPane
         errorLabel.setText(" ");
 
         View view = similar ? similarView : textView;
-        table.getItems().setAll(view.rows);
+        if (!table.getItems().equals(view.rows))
+        {
+            HadithSummaryDTO selected = table.getSelectionModel().getSelectedItem();
+            table.getItems().setAll(view.rows);
+            if (selected != null && view.rows.contains(selected))
+                table.getSelectionModel().select(selected);
+        }
         placeholder.setText(view.emptyMessage);
-        statusLabel.setText(view.status.isEmpty() ? " " : view.status);
+        statusLabel.setText(view.status.isEmpty() ? " " : view.status
+                + (view.applied.isFiltered() ? " | Filtered / فلٹر شدہ: " + count(view.rows.size()) : ""));
+        showFilters(view);
+    }
+
+    // ---------- UC-10: filter the current mode's original result set ----------
+
+    private void showFilters(View view)
+    {
+        boolean available = business != null && view.originalRows != null;
+        filterSection.setVisible(available);
+        filterSection.setManaged(available);
+        if (!available)
+        {
+            filterScroll.setContent(null);
+            return;
+        }
+        if (view.filters == null)
+        {
+            view.filters = new HadithFilterPanel(business, true,
+                    (criteria, originalOrder) -> applyFilters(view, criteria, originalOrder));
+            view.filters.showResult(view.applied, view.rows.size());
+        }
+        if (filterScroll.getContent() != view.filters)
+            filterScroll.setContent(view.filters);
+        filterSection.setText("Filter and sort / فلٹر اور ترتیب — "
+                + view.applied.activeFilterCount() + " active | " + count(view.rows.size()));
+    }
+
+    private void applyFilters(View view, HadithFilterCriteria criteria, boolean originalOrder)
+    {
+        if (busy.get() || view.originalRows == null || view != (inSimilarMode() ? similarView : textView)) return;
+        List<HadithSummaryDTO> original = view.originalRows;
+        execute(() -> business.filter().filter(criteria, original, originalOrder), rows ->
+        {
+            view.rows = rows;
+            view.applied = criteria;
+            view.emptyMessage = rows.isEmpty()
+                    ? "No matching Hadith. Revise or clear filters. / کوئی نتیجہ نہیں۔ فلٹر تبدیل کریں۔" : "";
+            view.filters.showResult(criteria, rows.size());
+        });
     }
 
     // ---------- actions ----------
@@ -363,7 +450,7 @@ public class SearchPanel extends BorderPane
         String query = queryField.getText();
         execute(() -> bo.searchText(query), rows ->
         {
-            textView.rows = rows;
+            textView.setResults(rows);
             textView.emptyMessage = rows.isEmpty() ? HadithSearchBO.NO_TEXT_RESULTS : "";
             textView.status = "Text search / \u0645\u062A\u0646 \u06A9\u06CC \u062A\u0644\u0627\u0634: " + count(rows.size());
         });
@@ -375,7 +462,7 @@ public class SearchPanel extends BorderPane
         String language = languageBox.getValue();
         execute(() -> bo.findSimilar(id, language), rows ->
         {
-            similarView.rows = rows;
+            similarView.setResults(rows);
             similarView.emptyMessage = rows.isEmpty() ? HadithSearchBO.NO_SIMILAR_RESULTS : "";
             similarView.status = LANGUAGE + ": " + language + "  |  " + count(rows.size());
         });
@@ -384,9 +471,7 @@ public class SearchPanel extends BorderPane
     private void clearText()
     {
         queryField.clear();
-        textView.rows = new ArrayList<>();
-        textView.status = "";
-        textView.emptyMessage = "";
+        textView.reset();
         applyMode();
     }
 
@@ -399,9 +484,7 @@ public class SearchPanel extends BorderPane
         languageBox.getItems().clear();
         languageBox.setValue(null);
         sourceLabel.setText(NO_SOURCE);
-        similarView.rows = new ArrayList<>();
-        similarView.status = "";
-        similarView.emptyMessage = "";
+        similarView.reset();
         applyMode();
     }
 

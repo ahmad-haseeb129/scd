@@ -89,7 +89,7 @@ public class MainWindow {
         narratorsNav = navButton("Narrators", this::showNarrators);
         topicsNav = navButton("Topics", this::showTopics);
         gradesNav = navButton("Grades", this::showGrades);
-        reader = new ReaderController(business.reader(), business.dailyHadith(), business.search(), this);
+        reader = new ReaderController(business.reader(), business.dailyHadith(), business.search(), this, business);
         reader.setHadithDetailsOpener(this::showHadithDetails);
         readerNav = navButton(BROWSE, reader::showCollections);
         dailyHadithNav = navButton("Hadith of the Day\nآج کی حدیث", reader::showDailyHadith);
@@ -337,6 +337,10 @@ public class MainWindow {
         Crumb(String text, Runnable go) {
             this.text = text;
             this.go = go;
+        }
+
+        Runnable action() {
+            return go;
         }
     }
 

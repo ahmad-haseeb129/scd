@@ -4,6 +4,7 @@ import java.util.List;
 
 import javafx.geometry.Insets;
 import javafx.scene.control.Label;
+import javafx.scene.control.Button;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -19,7 +20,7 @@ import hadithdb.dto.GlossaryEntryDTO;
  * chapter entry or the other way round. The Urdu explanation of the selected row is shown
  * in a read-only box under the table. There is no form and no New, Save or Delete.
  * If there are no entries, the empty message is shown in the table area.
- * Where the reader is comes from the breadcrumb line of the main window, so there is no Back button.
+ * Back returns to the parent browsing screen.
  */
 public class ReaderGlossaryPanel extends BorderPane
 {
@@ -62,6 +63,23 @@ public class ReaderGlossaryPanel extends BorderPane
         {
             setBottom(buildExplanationBox());
         }
+    }
+
+    void setBackAction(Runnable action)
+    {
+        if (action == null) return;
+        Button back = new Button("Back / \u0648\u0627\u067E\u0633");
+        back.setId("browse-back");
+        back.setOnAction(event -> action.run());
+        VBox bottom = new VBox(8);
+        if (getBottom() != null)
+        {
+            javafx.scene.Node explanation = getBottom();
+            setBottom(null);
+            bottom.getChildren().add(explanation);
+        }
+        bottom.getChildren().add(FxUi.buttonRow(back));
+        setBottom(bottom);
     }
 
     // ---------- table ----------

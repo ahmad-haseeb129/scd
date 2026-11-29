@@ -41,11 +41,20 @@ public final class HadithFilterPanel extends VBox
     private final Label error = FxUi.errorLabel();
     private boolean updating;
     private boolean optionsReady;
+    private final HadithFilterCriteria scope;
 
     /** originalOrder selects the initial ordering for the host's current result set. */
     public HadithFilterPanel(BLLFacade business, boolean originalOrder,
             BiConsumer<HadithFilterCriteria, Boolean> onApply)
     {
+        this(business, originalOrder, onApply, HadithFilterCriteria.builder().build());
+    }
+
+    /** Fixed hierarchy of the host list; these selections are not removable filters. */
+    public HadithFilterPanel(BLLFacade business, boolean originalOrder,
+            BiConsumer<HadithFilterCriteria, Boolean> onApply, HadithFilterCriteria scope)
+    {
+        this.scope = Objects.requireNonNull(scope);
         this.business = Objects.requireNonNull(business);
         this.onApply = Objects.requireNonNull(onApply);
         setSpacing(6);
@@ -79,7 +88,10 @@ public final class HadithFilterPanel extends VBox
             if (!updating) loadChapters();
         });
         apply.setOnAction(event -> submit());
-        clear.setOnAction(event -> { clearSelections(); submit(); });
+        clear.setOnAction(event -> {
+            try { clearSelections(); submit(); }
+            catch (RuntimeException ex) { showError(ex); }
+        });
         reload.setOnAction(event -> reloadOptions());
         reloadOptions();
     }
@@ -98,6 +110,7 @@ public final class HadithFilterPanel extends VBox
             fill(narrator, business.narrators().listNarrators(), r -> r.getId(), r -> r.getDisplayName());
             fill(topic, business.topics().listTopics(), r -> r.getId(), r -> r.getName());
             fill(grade, business.grades().listGradeDefinitions(), r -> r.getId(), r -> r.getLabel());
+            restoreScope();
             optionsReady = true;
         }
         catch (RuntimeException ex) { showError(ex); }
@@ -134,24 +147,52 @@ public final class HadithFilterPanel extends VBox
         finally { updating = false; updateHierarchy(); }
     }
 
+    private void restoreScope()
+    {
+        selectId(collection, scope.getCollectionId());
+        reset(book); reset(chapter);
+        if (scope.getCollectionId() > 0)
+            fill(book, business.reader().bookRows(scope.getCollectionId()), r -> r.getId(),
+                    r -> r.getNumber() + ": " + r.getTitle());
+        selectId(book, scope.getBookId());
+        if (scope.getBookId() > 0)
+            fill(chapter, business.reader().chapterRows(scope.getBookId()), r -> r.getId(),
+                    r -> r.getNumber() + ": " + r.getTitle());
+        selectId(chapter, scope.getChapterId());
+    }
+
+    private static void selectId(ComboBox<Choice> box, int wanted)
+    {
+        for (Choice choice : box.getItems())
+            if (choice.id == wanted) { box.getSelectionModel().select(choice); return; }
+        throw new IllegalStateException("The browsing scope no longer exists. Reopen the list.");
+    }
+
     private void updateHierarchy()
     {
-        book.setDisable(id(collection) == 0);
-        chapter.setDisable(id(book) == 0);
+        collection.setDisable(scope.getCollectionId() > 0);
+        book.setDisable(scope.getBookId() > 0 || id(collection) == 0);
+        chapter.setDisable(scope.getChapterId() > 0 || id(book) == 0);
+    }
+
+    int activeFilterCount(HadithFilterCriteria applied)
+    {
+        return applied.activeFilterCount() - scope.activeFilterCount();
     }
 
     /** Reset draft filters without submitting; retain the chosen sorting order. */
     public void clearSelections()
     {
         updating = true;
-        collection.getSelectionModel().selectFirst();
-        narrator.getSelectionModel().selectFirst();
-        topic.getSelectionModel().selectFirst();
-        grade.getSelectionModel().selectFirst();
-        reset(book); reset(chapter);
-        updating = false;
-        updateHierarchy();
-        error.setText("");
+        try
+        {
+            restoreScope();
+            narrator.getSelectionModel().selectFirst();
+            topic.getSelectionModel().selectFirst();
+            grade.getSelectionModel().selectFirst();
+            error.setText("");
+        }
+        finally { updating = false; updateHierarchy(); }
     }
 
     public HadithFilterCriteria criteria()
@@ -176,9 +217,9 @@ public final class HadithFilterPanel extends VBox
     public void showResult(HadithFilterCriteria applied, int count)
     {
         List<String> active = new ArrayList<>();
-        describe(active, "Collection", collection, applied.getCollectionId());
-        describe(active, "Book", book, applied.getBookId());
-        describe(active, "Chapter", chapter, applied.getChapterId());
+        if (scope.getCollectionId() == 0) describe(active, "Collection", collection, applied.getCollectionId());
+        if (scope.getBookId() == 0) describe(active, "Book", book, applied.getBookId());
+        if (scope.getChapterId() == 0) describe(active, "Chapter", chapter, applied.getChapterId());
         describe(active, "Narrator", narrator, applied.getNarratorId());
         describe(active, "Topic", topic, applied.getTopicId());
         describe(active, "Grade", grade, applied.getGradeId());
