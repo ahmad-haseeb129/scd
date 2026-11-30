@@ -485,7 +485,7 @@ class HadithSearchBOTest
     }
 
     @Test
-    void findSimilar_equalScores_areOrderedBySourceOrderNotById()
+    void findSimilar_equalScores_areOrderedBySourceOrderWhenReferencesFollowIt()
     {
         data.addHadith(50, "1", "Ref A", "x").addHadith(9, "2", "Ref B", "x").addHadith(2, "3", "Ref C", "x");
         data.addTranslation(50, "English", "the cat ran far")
@@ -495,6 +495,31 @@ class HadithSearchBOTest
         // Source order is 50, 9, 2 (not id order), and all three score the same against each other.
         assertEquals(Arrays.asList(9, 2), ids(bo.findSimilar(50, "English", 0.1)));
         assertEquals(Arrays.asList(50, 2), ids(bo.findSimilar(9, "English", 0.1)));
+    }
+
+    @Test
+    void findSimilar_equalScores_areOrderedBySourceReferenceWhenItDisagreesWithSourceOrder()
+    {
+        // Source order is 50, 9, 2 but the references run the other way: equal scores must follow
+        // the source reference (BR-09), so 2 ("Ref A") comes before 9 ("Ref B").
+        data.addHadith(50, "1", "Ref C", "x").addHadith(9, "2", "Ref B", "x").addHadith(2, "3", "Ref A", "x");
+        data.addTranslation(50, "English", "the cat ran far")
+            .addTranslation(9, "English", "the cat ran far")
+            .addTranslation(2, "English", "the cat ran far");
+
+        assertEquals(Arrays.asList(2, 9), ids(bo.findSimilar(50, "English", 0.1)));
+        assertEquals(Arrays.asList(2, 50), ids(bo.findSimilar(9, "English", 0.1)));
+    }
+
+    @Test
+    void findSimilar_equalScoresAndEqualReferences_fallBackToSourceOrder()
+    {
+        data.addHadith(50, "1", "Same ref", "x").addHadith(9, "2", "Same ref", "x").addHadith(2, "3", "Same ref", "x");
+        data.addTranslation(50, "English", "the cat ran far")
+            .addTranslation(9, "English", "the cat ran far")
+            .addTranslation(2, "English", "the cat ran far");
+
+        assertEquals(Arrays.asList(9, 2), ids(bo.findSimilar(50, "English", 0.1)));
     }
 
     @Test

@@ -21,6 +21,8 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 
@@ -93,12 +95,15 @@ public final class HadithFilterPanel extends VBox
                 "Hadith reference / حوالہ حدیث");
         sort.getSelectionModel().select(originalOrder ? 0 : 1);
         FxUi.addRow(form, 6, "Sort / ترتیب", sort);
-        Button apply = new Button("Apply / لاگو کریں");
+        Button apply = FxUi.primary(new Button("Apply / لاگو کریں"));
         apply.setId("filter-apply");
-        Button clear = new Button("Clear filters / فلٹر ختم کریں");
+        FxUi.tip(apply, "Show only the Hadith that match these choices (Enter) / ان انتخابات کے مطابق احادیث دکھائیں (Enter)");
+        Button clear = FxUi.secondary(new Button("Clear filters / فلٹر ختم کریں"));
         clear.setId("filter-clear");
+        FxUi.tip(clear, "Remove every filter and show all results again / تمام فلٹر ہٹا کر سب نتائج دکھائیں");
         status.setId("filter-status");
         status.setWrapText(true);
+        status.getStyleClass().add("status-text");
         error.setId("filter-error");
         getChildren().addAll(form, FxUi.buttonRow(apply, clear), status, error);
         collection.valueProperty().addListener((obs, old, value) -> {
@@ -108,6 +113,14 @@ public final class HadithFilterPanel extends VBox
             if (!updating) loadChapters();
         });
         apply.setOnAction(event -> submit());
+        // Enter anywhere in the filter form applies it (an open drop-down handles Enter itself first).
+        addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ENTER && !apply.isDisabled())
+            {
+                event.consume();
+                submit();
+            }
+        });
         clear.setOnAction(event -> {
             try { clearSelections(); submit(); }
             catch (ValidationException | RecordNotFoundException | DataAccessException ex) { showError(ex); }
@@ -315,11 +328,12 @@ public final class HadithFilterPanel extends VBox
         describe(active, "Narrator", narrator, applied.getNarratorId());
         describe(active, "Topic", topic, applied.getTopicId());
         describe(active, "Grade", grade, applied.getGradeId());
+        // One fact per line, so the summary can be read at a glance.
         status.setText("Active filters / فعال فلٹر: " + (active.isEmpty() ? "None / کوئی نہیں" : String.join(", ", active))
-                + " | Applied sort / لاگو ترتیب: " + sort.getItems().get(originalOrder ? 0
+                + "\nApplied sort / لاگو ترتیب: " + sort.getItems().get(originalOrder ? 0
                         : applied.getSortOrder() == HadithSortOrder.HADITH_REFERENCE ? 2 : 1)
-                + " | Metadata matches / نتائج: " + count
-                + (count == 0 ? " — No matches. Revise or clear filters. / کوئی نتیجہ نہیں۔ فلٹر تبدیل کریں۔" : ""));
+                + "\nMetadata matches / نتائج: " + count
+                + (count == 0 ? "\nNo matches. Revise or clear filters. / کوئی نتیجہ نہیں۔ فلٹر تبدیل کریں۔" : ""));
         error.setText("");
     }
 
@@ -335,7 +349,7 @@ public final class HadithFilterPanel extends VBox
 
     public void showError(DomainException ex)
     {
-        error.setText((ex.getMessage() == null ? "Filtering failed." : ex.getMessage())
+        error.setText((ex.getMessage() == null ? "Filtering failed. / فلٹر لاگو نہیں ہو سکا۔" : ex.getMessage())
                 + " / دوبارہ کوشش کریں۔");
     }
 
@@ -344,7 +358,7 @@ public final class HadithFilterPanel extends VBox
         ComboBox<Choice> box = new ComboBox<>();
         box.setId(id);
         box.setMaxWidth(Double.MAX_VALUE);
-        box.setStyle("-fx-font-family: \"" + UiFonts.arabicCapable(14).getFamily() + "\"; -fx-font-size: 14px;");
+        box.setAccessibleText(id.replace("filter-", "Filter: "));
         reset(box);
         return box;
     }

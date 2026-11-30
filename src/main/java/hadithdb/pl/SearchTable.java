@@ -29,8 +29,17 @@ final class SearchTable<T>
         table.setItems(filtered);
         placeholder.setWrapText(true);
         table.setPlaceholder(placeholder);
-        search.setPromptText("Search");
-        search.setPrefWidth(260);
+        search.setPromptText(Messages.SEARCH_PROMPT);
+        search.setAccessibleText(Messages.SEARCH_PROMPT);
+        search.getStyleClass().add("page-search");
+        search.setPrefWidth(280);
+        search.setMinWidth(160);
+        // Enter moves to the results instead of reaching a form's default button.
+        search.setOnAction(e ->
+        {
+            e.consume();
+            table.requestFocus();
+        });
         search.textProperty().addListener((source, before, now) ->
         {
             String query = now == null ? "" : now.trim().toLowerCase(Locale.ROOT);
@@ -79,6 +88,6 @@ final class SearchTable<T>
 
     private void updatePlaceholder()
     {
-        placeholder.setText(rows.isEmpty() ? emptyText : "Nothing matches your search.");
+        placeholder.setText(rows.isEmpty() ? emptyText : Messages.NOTHING_MATCHES);
     }
 }

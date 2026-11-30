@@ -27,24 +27,25 @@ public final class ErrorHandler {
     }
 
     public static void showDatabaseMessage(Node parent, String message) {
-        show(parent, "Database error", message);
+        show(parent, Messages.DATABASE_ERROR, message);
     }
 
     public static void showNotFound(Node parent, RecordNotFoundException e) {
-        showWarning(parent, "Record not found", e.getMessage());
+        showWarning(parent, Messages.NOT_FOUND, e.getMessage());
     }
 
     public static void showWarning(Node parent, String title, String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING, message);
         alert.setTitle(title);
         alert.setHeaderText(null);
+        FxUi.themeDialog(alert);
         setOwner(alert, parent);
         alert.showAndWait();
     }
 
     public static void showUnexpected(Node parent, Throwable t) {
         LOG.log(Level.SEVERE, "Unexpected error", t);
-        show(parent, "Error", "Something went wrong. The application is still running.");
+        show(parent, Messages.ERROR, Messages.UNEXPECTED);
     }
 
     static void setOwner(Alert alert, Node parent) {
@@ -61,6 +62,7 @@ public final class ErrorHandler {
         Alert alert = new Alert(Alert.AlertType.ERROR, message);
         alert.setTitle(title);
         alert.setHeaderText(null);
+        FxUi.themeDialog(alert);
         setOwner(alert, parent);
         alert.showAndWait();
     }

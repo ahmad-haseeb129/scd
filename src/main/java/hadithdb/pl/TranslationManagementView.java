@@ -1,11 +1,12 @@
 package hadithdb.pl;
 
 import hadithdb.bll.TranslationBO;
+import hadithdb.bll.TranslationDirection;
 import hadithdb.bll.ValidationException;
 import hadithdb.dto.TranslationDTO;
 import hadithdb.exception.DataAccessException;
 import hadithdb.exception.RecordNotFoundException;
-import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -13,14 +14,18 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 
 /** translation operations for one existing Hadith */
 public class TranslationManagementView extends BorderPane {
-    private static final Font RTL_FONT = Font.font("Arial", 20);
-    private static final Font TEXT_FONT = Font.font("Arial", 16);
+    private static final Font RTL_FONT = UiFonts.arabicCapable(UiFonts.URDU);
+    private static final Font TEXT_FONT = UiFonts.arabicCapable(UiFonts.BODY);
     private final TranslationBO translationBO;
     private final Runnable onBack;
     private final Label context = new Label();
@@ -43,17 +48,25 @@ public class TranslationManagementView extends BorderPane {
         this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.translationBO = translationBO;
         this.onBack = onBack;
-        setPadding(new Insets(8));
+        getStyleClass().add("page");
 
-        Button back = new Button("← Back to Hadith");
-        back.setOnAction(e -> onBack.run());
-        context.setStyle("-fx-font-weight: bold; -fx-font-size: 16px;");
+        Button back = FxUi.backButton(onBack);
+        FxUi.tip(back, "Back to the Hadith editor / حدیث کی ترمیم پر واپس");
+        context.getStyleClass().add("page-title");
+        context.setWrapText(true);
 
-        table.getColumns().add(FxUi.column("Language", TranslationDTO::getLanguage));
-        table.getColumns().add(FxUi.column("Translated text (preview)",
+        table.getColumns().add(FxUi.column(Messages.LANGUAGE, TranslationDTO::getLanguage));
+        table.getColumns().add(FxUi.column("Translated text (preview) / ترجمہ (جھلک)",
                 t -> preview(t.getTranslatedText())));
-        table.getColumns().add(FxUi.column("Translator / source", TranslationDTO::getTranslator));
-        table.setPlaceholder(new Label("No translations available."));
+        table.getColumns().add(FxUi.column(Messages.TRANSLATOR, TranslationDTO::getTranslator));
+        Label placeholder = new Label(Messages.TRANSLATION_EMPTY);
+        placeholder.setWrapText(true);
+        table.setPlaceholder(placeholder);
+        table.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER) {
+                e.consume();
+            }
+        });
         table.setPrefHeight(220);
         table.getSelectionModel().selectedItemProperty().addListener((obs, old, selected) -> {
             if (selected != null) {
@@ -64,7 +77,7 @@ public class TranslationManagementView extends BorderPane {
         languageField.setFont(TEXT_FONT);
         translatorField.setFont(TEXT_FONT);
         textArea.setFont(TEXT_FONT);
-        textArea.setStyle("-fx-control-inner-background: #ebf5ff;");
+        textArea.getStyleClass().add("translation-editor");
         languageField.focusedProperty().addListener((obs, old, focused) -> {
             if (!focused) {
                 updateDirection();
@@ -72,23 +85,28 @@ public class TranslationManagementView extends BorderPane {
         });
 
         formBar = new FormBar("translation", this::saveTranslation,
-                this::deleteTranslation, this::clearForm);
+                this::deleteTranslation, this::clearForm)
+                .texts(Messages.newHeading("translation", "ترجمہ"), Messages.addNew("translation", "ترجمہ"),
+                        Messages.SAVE_CHANGES, Messages.DELETE, Messages.CANCEL, Messages.EDITING);
         formBar.cancelOnEscape(this);
-        languageField.setPromptText("e.g. English, Urdu");
-        textArea.setPromptText("Enter the translated Hadith text");
-        translatorField.setPromptText("Optional translator name or documentary source");
+        languageField.setPromptText("e.g. English, Urdu / مثلاً English، Urdu");
+        textArea.setPromptText("Enter the translated Hadith text / حدیث کا ترجمہ لکھیں");
+        translatorField.setPromptText("Optional translator name or documentary source / اختیاری");
 
         VBox form = new VBox(16,
-                labeledField("Language *", languageField),
-                labeledField("Translated text *", textArea),
-                labeledField("Translator / source (optional)", translatorField));
+                labeledField(Messages.LANGUAGE + " *", languageField),
+                labeledField(Messages.TRANSLATED_TEXT + " *", textArea),
+                labeledField(Messages.TRANSLATOR + " (optional)", translatorField));
         form.setFillWidth(true);
 
-        VBox content = new VBox(12, back, context, table, formBar.heading(),
-                form, errorLabel, formBar.bar());
-        content.setPadding(new Insets(8));
-        ScrollPane scroll = new ScrollPane(content);
-        scroll.setFitToWidth(true);
+        HBox heading = new HBox(14, back, context);
+        heading.setAlignment(Pos.CENTER_LEFT);
+        VBox tableCard = FxUi.card(table, FxUi.hint(Messages.ADMIN_EDIT_HINT));
+        VBox formCard = FxUi.card(formBar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), form, errorLabel,
+                formBar.bar());
+        VBox content = new VBox(16, heading, tableCard, formCard);
+        VBox.setVgrow(tableCard, Priority.SOMETIMES);
+        ScrollPane scroll = FxUi.scroll(content);
         setCenter(scroll);
         clearForm();
     }
@@ -99,7 +117,7 @@ public class TranslationManagementView extends BorderPane {
             throw new IllegalArgumentException("Select a saved Hadith first.");
         }
         hadithId = id;
-        context.setText("Translations — Hadith " + number);
+        context.setText("Translations — Hadith " + number + " / تراجم — حدیث " + number);
         reload();
     }
 
@@ -155,9 +173,10 @@ public class TranslationManagementView extends BorderPane {
             return;
         }
         try {
-            if (translationBO.deleteTranslation(translationId, new FxConfirmer(this))) {
+            if (translationBO.deleteTranslation(translationId, new FxConfirmer(this, formBar.editingName()))) {
                 dataChanges.publish(DataChangeType.TRANSLATION);
                 reload();
+                formBar.deleted();
             }
         } catch (ValidationException e) {
             errorLabel.setText(e.getMessage());
@@ -186,10 +205,7 @@ public class TranslationManagementView extends BorderPane {
     }
 
     private void updateDirection() {
-        String language = languageField.getText().trim().toLowerCase();
-        boolean rtl = language.equals("urdu") || language.equals("arabic")
-                || language.equals("persian") || language.equals("farsi")
-                || language.equals("pashto") || language.equals("sindhi");
+        boolean rtl = Boolean.TRUE.equals(TranslationDirection.forLanguage(languageField.getText()));
         if (rtl) {
             FxUi.rightToLeft(textArea);
         } else {
@@ -201,7 +217,7 @@ public class TranslationManagementView extends BorderPane {
 
     private static VBox labeledField(String title, Node field) {
         Label label = new Label(title);
-        label.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #24364b;");
+        label.getStyleClass().add("field-label");
         label.setLabelFor(field);
         if (field instanceof javafx.scene.control.Control) {
             ((javafx.scene.control.Control) field).setMaxWidth(Double.MAX_VALUE);

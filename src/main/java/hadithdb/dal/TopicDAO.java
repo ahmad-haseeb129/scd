@@ -7,12 +7,17 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import hadithdb.dto.TopicDTO;
+import hadithdb.exception.ConstraintViolationException;
 import hadithdb.exception.DataAccessException;
 
 public class TopicDAO implements ITopicDAO
 {
+    private static final Logger LOG = Logger.getLogger(TopicDAO.class.getName());
+
     private static final String COLUMNS = "id, name, description";
 
     @Override
@@ -33,7 +38,7 @@ public class TopicDAO implements ITopicDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not save the topic.", e);
+            throw failure("Could not save the topic.", e);
         }
     }
 
@@ -51,7 +56,7 @@ public class TopicDAO implements ITopicDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not save the topic.", e);
+            throw failure("Could not save the topic.", e);
         }
     }
 
@@ -70,7 +75,7 @@ public class TopicDAO implements ITopicDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not delete the topic.", e);
+            throw failure("Could not delete the topic.", e);
         }
     }
 
@@ -93,7 +98,7 @@ public class TopicDAO implements ITopicDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not read the topic.", e);
+            throw failure("Could not read the topic.", e);
         }
     }
 
@@ -114,7 +119,7 @@ public class TopicDAO implements ITopicDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not read the topics.", e);
+            throw failure("Could not read the topics.", e);
         }
     }
 
@@ -132,8 +137,19 @@ public class TopicDAO implements ITopicDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not read the topic.", e);
+            throw failure("Could not read the topic.", e);
         }
+    }
+
+    private DataAccessException failure(String what, SQLException e)
+    {
+        LOG.log(Level.SEVERE, what, e);
+        String sqlState = e.getSQLState();
+        if (sqlState != null && sqlState.startsWith("23"))
+        {
+            return new ConstraintViolationException(e);
+        }
+        return new DataAccessException(what, e);
     }
 
     private TopicDTO toDTO(ResultSet row) throws SQLException

@@ -37,6 +37,7 @@ import hadithdb.dto.NarratorDTO;
 import hadithdb.dto.SearchRecordDTO;
 import hadithdb.dto.SearchTextDTO;
 import hadithdb.dto.TopicDTO;
+import hadithdb.dto.GlossaryEntryDTO;
 import hadithdb.dto.TranslationDTO;
 import javafx.application.Platform;
 import javafx.geometry.NodeOrientation;
@@ -278,6 +279,52 @@ class HadithDetailsNavigationTest {
         });
     }
 
+    @Test
+    void glossaryBackReturnsToTheListThatOpenedIt() throws Exception {
+        fx(() -> {
+            ((ToggleButton) stage.getScene().lookup("#reader-mode")).fire();
+            ((TableView<?>) stage.getScene().lookup(".table-view")).getSelectionModel().select(0);
+            openRow();
+            assertTrue(hasHeading("Books / "));
+
+            // Book glossary is opened from the Books list, so Back returns to the Books list,
+            // not into that book's chapters (the previous breadcrumb).
+            ((TableView<?>) stage.getScene().lookup(".table-view")).getSelectionModel().select(0);
+            openGlossary();
+            assertTrue(hasHeading("Book glossary / "));
+            button("#browse-back").fire();
+            assertTrue(hasHeading("Books / "));
+            assertFalse(hasHeading("Chapters / "));
+
+            // Chapter glossary is opened from the Chapters list, so Back returns there, not into
+            // that chapter's Hadith list.
+            ((TableView<?>) stage.getScene().lookup(".table-view")).getSelectionModel().select(0);
+            openRow();
+            ((TableView<?>) stage.getScene().lookup(".table-view")).getSelectionModel().select(0);
+            openGlossary();
+            assertTrue(hasHeading("Chapter glossary / "));
+            button("#browse-back").fire();
+            assertTrue(hasHeading("Chapters / "));
+            assertNull(stage.getScene().lookup("#browse-hadith-results"));
+            return null;
+        });
+    }
+
+    private boolean hasHeading(String prefix) {
+        stage.getScene().getRoot().applyCss();
+        return stage.getScene().getRoot().lookupAll(".label").stream()
+                .anyMatch(node -> ((Label) node).getText() != null && ((Label) node).getText().startsWith(prefix));
+    }
+
+    private void openGlossary() {
+        stage.getScene().getRoot().applyCss();
+        Button glossary = stage.getScene().getRoot().lookupAll(".button").stream()
+                .map(Button.class::cast)
+                .filter(b -> b.getText().startsWith("Open Glossary /"))
+                .findFirst().orElseThrow();
+        glossary.fire();
+    }
+
     private BrowsePanel openHierarchy() {
         ((ToggleButton) stage.getScene().lookup("#reader-mode")).fire();
         for (int level = 0; level < 3; level++) {
@@ -498,6 +545,16 @@ class HadithDetailsNavigationTest {
     private static class ReaderData extends DALFacade {
         ReaderData() {
             super(null, null, null, null, null, null, null);
+        }
+
+        @Override
+        public List<GlossaryEntryDTO> getGlossaryEntriesByBookId(int bookId) {
+            return List.of();
+        }
+
+        @Override
+        public List<GlossaryEntryDTO> getGlossaryEntriesByChapterId(int chapterId) {
+            return List.of();
         }
 
         @Override

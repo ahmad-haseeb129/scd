@@ -42,15 +42,15 @@ import hadithdb.exception.RecordNotFoundException;
  */
 public class BrowsePanel extends BorderPane
 {
-    // English / Urdu labels, Urdu written with unicode escapes so the file does not depend on encoding.
+    // English / Urdu labels, sources are compiled as UTF-8.
     private static final String OPEN = "Open / "
-            + "\u06A9\u06BE\u0648\u0644\u06CC\u06BA";
+            + "کھولیں";
     private static final String OPEN_GLOSSARY = "Open Glossary / "
-            + "\u0644\u063A\u062A \u06A9\u06BE\u0648\u0644\u06CC\u06BA";
+            + "لغت کھولیں";
     private static final String NUMBER = "Number / "
-            + "\u0646\u0645\u0628\u0631";
+            + "نمبر";
     private static final String DETAILS = "Details / "
-            + "\u062A\u0641\u0635\u06CC\u0644";
+            + "تفصیل";
 
     private final TableView<BrowseRow> table = FxUi.table();
     private final SearchTable<BrowseRow> rows;
@@ -125,6 +125,7 @@ public class BrowsePanel extends BorderPane
         rows.setAll(items);
 
         setPadding(FxUi.PAGE_PADDING);
+        getStyleClass().add("page");
         Node header = FxUi.pageHeader(heading, rows.field());
         setTop(business == null ? header : new VBox(8, header, createFilters(dataChanges)));
         setCenter(table);
@@ -163,6 +164,7 @@ public class BrowsePanel extends BorderPane
         filterSection.disableProperty().bind(filtering);
         table.disableProperty().bind(filtering);
         rows.field().disableProperty().bind(filtering);
+        FxUi.busyOverlay(this, table, filtering, Messages.FILTERING);
         return filterSection;
     }
 
@@ -304,7 +306,9 @@ public class BrowsePanel extends BorderPane
     void showNotice(String message)
     {
         Label notice = new Label(message);
+        notice.getStyleClass().add("notice-text");
         notice.setWrapText(true);
+        notice.setMaxWidth(Double.MAX_VALUE);
         Node header = getTop();
         setTop(null);
         setTop(new VBox(8, header, notice));
@@ -313,7 +317,7 @@ public class BrowsePanel extends BorderPane
     private static String filterTitle(int activeCount, int count, int visible)
     {
         return "Filter and sort / فلٹر اور ترتیب — " + activeCount
-                + " active | " + count + " results"
+                + " active / فعال | " + count + " results / نتائج"
                 + (visible == count ? "" : " | " + visible + " shown / دکھائے گئے");
     }
 
@@ -362,22 +366,31 @@ public class BrowsePanel extends BorderPane
         List<Node> buttons = new ArrayList<>();
         if (onOpen != null)
         {
+            FxUi.primary(openButton);
+            FxUi.tip(openButton, "Open the selected row (Enter or double-click) / منتخب قطار کھولیں (Enter یا ڈبل کلک)");
             buttons.add(openButton);
         }
         if (onGlossary != null)
         {
+            FxUi.secondary(glossaryButton);
+            FxUi.tip(glossaryButton, "Show the glossary of the selected row / منتخب قطار کی لغت دیکھیں");
             buttons.add(glossaryButton);
         }
         if (onScope != null)
         {
-            Button view = new Button(scopeAction);
+            Button view = FxUi.secondary(new Button(scopeAction));
             view.setId("browse-view-hadith");
             view.setOnAction(event -> onScope.run());
+            FxUi.tip(view, "List every Hadith at this level / اس درجے کی تمام احادیث دیکھیں");
             buttons.add(view);
         }
         if (buttons.isEmpty())
         {
             return null;
+        }
+        if (onOpen != null || onGlossary != null)
+        {
+            buttons.add(FxUi.selectionHint(table.getSelectionModel().selectedItemProperty().isNull()));
         }
         return FxUi.buttonRow(buttons.toArray(new Node[0]));
     }
@@ -394,9 +407,8 @@ public class BrowsePanel extends BorderPane
         buttons.getChildren().removeIf(node -> "browse-back".equals(node.getId()));
         if (action != null)
         {
-            Button back = new Button("Back / \u0648\u0627\u067E\u0633");
+            Button back = FxUi.backButton(action);
             back.setId("browse-back");
-            back.setOnAction(event -> action.run());
             buttons.getChildren().add(0, back);
         }
     }
@@ -418,6 +430,7 @@ public class BrowsePanel extends BorderPane
         {
             if (e.getCode() == KeyCode.ENTER)
             {
+                e.consume();
                 open();
             }
         });

@@ -9,7 +9,6 @@ import hadithdb.bll.ValidationException;
 import hadithdb.dto.ChapterDTO;
 import hadithdb.exception.DataAccessException;
 import hadithdb.exception.RecordNotFoundException;
-import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -18,7 +17,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 
 public class ChapterPanel extends BorderPane {
 
@@ -46,11 +44,11 @@ public class ChapterPanel extends BorderPane {
         this.window = window;
         this.bookId = bookId;
 
-        table.getColumns().add(FxUi.column("Number", (ChapterDTO c) -> String.valueOf(c.getChapterNumber())));
-        TableColumn<ChapterDTO, String> titleColumn = FxUi.column("Title", ChapterDTO::getTitle);
+        table.getColumns().add(FxUi.column(Messages.NUMBER, (ChapterDTO c) -> String.valueOf(c.getChapterNumber())));
+        TableColumn<ChapterDTO, String> titleColumn = FxUi.column(Messages.TITLE, ChapterDTO::getTitle);
         UiText.column(titleColumn);
         table.getColumns().add(titleColumn);
-        rows = new SearchTable<>(table, "This book has no chapters yet. Fill in the form below to add one.",
+        rows = new SearchTable<>(table, Messages.CHAPTER_EMPTY,
                 c -> SearchTable.join(c.getChapterNumber(), c.getTitle()));
         table.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> {
             if (now != null) {
@@ -67,19 +65,18 @@ public class ChapterPanel extends BorderPane {
         descriptionArea.setPrefRowCount(4);
         UiText.description(descriptionArea);
 
-        bar = new FormBar("chapter", this::onSave, this::onDelete, this::clearForm);
-        Button openHadith = new Button("Open Hadith");
-        Button openGlossary = new Button("Open glossary");
+        bar = new FormBar("chapter", this::onSave, this::onDelete, this::clearForm)
+            .texts(Messages.newHeading("chapter", "باب"), Messages.addNew("chapter", "باب"),
+                Messages.SAVE_CHANGES, Messages.DELETE, Messages.CANCEL, Messages.EDITING);
+        Button openHadith = FxUi.secondary(new Button(Messages.OPEN_HADITH));
+        Button openGlossary = FxUi.secondary(new Button(Messages.OPEN_GLOSSARY));
         openHadith.setOnAction(e -> window.showHadith(editingId));
         openGlossary.setOnAction(e -> window.showChapterGlossary(editingId));
         bar.extras(openHadith, openGlossary);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        setTop(FxUi.pageHeader("Chapters", rows.field()));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, FxUi.pageHeader(Messages.CHAPTERS, rows.field()), table, Messages.ADMIN_HINT,
+                bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         loadChapters();
     }
@@ -90,7 +87,7 @@ public class ChapterPanel extends BorderPane {
         try {
             number = Integer.parseInt(numberField.getText().trim());
         } catch (NumberFormatException e) {
-            errorLabel.setText("Chapter number must be a whole number. Please enter a value like 1.");
+            errorLabel.setText(Messages.WHOLE_NUMBER_CHAPTER);
             numberField.requestFocus();
             return;
         }
@@ -115,11 +112,12 @@ public class ChapterPanel extends BorderPane {
     }
 
     private void onDelete() {
-        IConfirmer confirmer = new FxConfirmer(this);
+        IConfirmer confirmer = new FxConfirmer(this, bar.editingName());
         try {
             if (bo.deleteChapter(editingId, confirmer)) {
                 dataChanges.publish(DataChangeType.CHAPTER);
                 loadChapters();
+                bar.deleted();
             }
         } catch (RecordNotFoundException e) {
             ErrorHandler.showNotFound(this, e);
@@ -145,7 +143,7 @@ public class ChapterPanel extends BorderPane {
         titleField.setText(dto.getTitle());
         descriptionArea.setText(dto.getDescription());
         errorLabel.setText(" ");
-        bar.editMode("Chapter " + dto.getChapterNumber() + ": " + dto.getTitle());
+        bar.editMode(Messages.numbered("Chapter", "باب", dto.getChapterNumber(), dto.getTitle()));
     }
 
     private void loadChapters() {
@@ -183,10 +181,10 @@ public class ChapterPanel extends BorderPane {
 
     private GridPane buildForm() {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Number *", numberField);
-        FxUi.addRow(form, 1, "Title *", titleField);
+        FxUi.addRow(form, 0, Messages.NUMBER + " *", numberField);
+        FxUi.addRow(form, 1, Messages.TITLE + " *", titleField);
         form.add(errorLabel, 1, 2);
-        FxUi.addRow(form, 3, "Description", descriptionArea);
+        FxUi.addRow(form, 3, Messages.DESCRIPTION, descriptionArea);
         return form;
     }
 }

@@ -1,0 +1,337 @@
+/*
+ * Hadith Database - application theme (JavaFX CSS, on top of Modena).
+ *
+ * Loaded on the main window, the separate reader window and every dialog
+ * (see FxUi.applyTheme / FxUi.themeDialog). The font family is not set here:
+ * FxUi picks an installed family that can draw Arabic and Urdu (UiFonts) and
+ * sets it on each scene root, so every screen inherits it.
+ *
+ * Colour tokens: change a colour here and every screen follows.
+ */
+
+.root {
+    -hd-primary: #1f5fa8;
+    -hd-primary-dark: #174a85;
+    -hd-primary-soft: #e3ecf7;
+    -hd-danger: #b42318;
+    -hd-success: #067647;
+    -hd-warning: #7a4a00;
+    -hd-text: #1b2a3a;
+    -hd-muted: #4b5563;
+    -hd-background: #f5f7fb;
+    -hd-surface: #eef2f7;
+    -hd-card: #ffffff;
+    -hd-border: #d5dde8;
+    -hd-arabic-background: #fffaf0;
+    -hd-notes-background: #fdf6e3;
+    -hd-notes-border: #e5c98a;
+
+    -fx-font-size: 14px;
+    -fx-base: #f4f6f9;
+    -fx-accent: -hd-primary;
+    -fx-focus-color: -hd-primary;
+    -fx-faint-focus-color: #1f5fa822;
+    -fx-text-base-color: -hd-text;
+    -fx-background: -hd-background;
+}
+
+/* ---------- shell ---------- */
+
+.sidebar {
+    -fx-background-color: -hd-surface;
+    -fx-border-color: transparent -hd-border transparent transparent;
+    -fx-padding: 16 12 16 12;
+    -fx-spacing: 6;
+}
+
+.app-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -hd-text;
+    -fx-padding: 0 0 10 4;
+}
+
+/* Sidebar items keep Modena's focus ring: only colours change, never the background insets. */
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6;
+    -fx-text-fill: -hd-text;
+    -fx-padding: 8 12 8 12;
+    -fx-alignment: center-left;
+}
+
+.nav-button:hover {
+    -fx-background-color: #dde5ef;
+}
+
+.nav-button:selected {
+    -fx-background-color: -hd-primary;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.nav-button:focused {
+    -fx-background-color: -fx-focus-color, -fx-inner-border, #dde5ef;
+    -fx-background-insets: 0, 2, 3;
+}
+
+.nav-button:selected:focused {
+    -fx-background-color: -fx-focus-color, white, -hd-primary;
+    -fx-background-insets: 0, 2, 3;
+}
+
+.mode-button {
+    -fx-text-fill: -hd-text;
+}
+
+.mode-button:selected {
+    -fx-base: -hd-primary;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.breadcrumbs {
+    -fx-padding: 12 24 0 24;
+    -fx-spacing: 4;
+}
+
+.crumb {
+    -fx-text-fill: -hd-primary;
+    -fx-padding: 2 4 2 4;
+}
+
+.crumb-current {
+    -fx-text-fill: -hd-text;
+    -fx-font-weight: bold;
+    -fx-padding: 2 4 2 4;
+}
+
+.crumb-separator {
+    -fx-text-fill: -hd-muted;
+    -fx-font-size: 16px;
+    -fx-padding: 0 2 0 2;
+}
+
+/* ---------- page structure ---------- */
+
+.page {
+    -fx-background-color: -hd-background;
+}
+
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -hd-text;
+}
+
+.page-subtitle,
+.hint {
+    -fx-font-size: 13px;
+    -fx-text-fill: -hd-muted;
+}
+
+.section-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -hd-text;
+}
+
+.field-label {
+    -fx-font-weight: bold;
+    -fx-text-fill: -hd-text;
+}
+
+.card {
+    -fx-background-color: -hd-card;
+    -fx-background-radius: 10;
+    -fx-border-color: -hd-border;
+    -fx-border-radius: 10;
+    -fx-padding: 18;
+    -fx-spacing: 12;
+}
+
+.form-card {
+    -fx-spacing: 10;
+}
+
+.transparent-scroll,
+.transparent-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.split-pane.admin-split {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-box-border: transparent;
+}
+
+.split-pane.admin-split > .split-pane-divider {
+    -fx-padding: 0 0 6 0;
+    -fx-background-color: transparent;
+}
+
+/* ---------- buttons ---------- */
+
+.btn-primary {
+    -fx-base: -hd-primary;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-padding: 7 16 7 16;
+}
+
+.btn-secondary {
+    -fx-base: #ffffff;
+    -fx-text-fill: -hd-text;
+    -fx-padding: 7 14 7 14;
+}
+
+.btn-danger {
+    -fx-base: -hd-danger;
+    -fx-text-fill: white;
+    -fx-padding: 7 14 7 14;
+}
+
+.back-button {
+    -fx-base: #ffffff;
+    -fx-text-fill: -hd-primary-dark;
+    -fx-font-weight: bold;
+}
+
+/* ---------- feedback ---------- */
+
+.error-text {
+    -fx-text-fill: -hd-danger;
+    -fx-font-weight: bold;
+}
+
+.success-text {
+    -fx-text-fill: -hd-success;
+    -fx-font-weight: bold;
+}
+
+.warning-text {
+    -fx-text-fill: -hd-warning;
+}
+
+.notice-text {
+    -fx-text-fill: -hd-text;
+    -fx-background-color: -hd-primary-soft;
+    -fx-background-radius: 6;
+    -fx-padding: 8 12 8 12;
+}
+
+.status-text {
+    -fx-text-fill: -hd-text;
+    -fx-line-spacing: 3px;
+}
+
+.busy-overlay {
+    -fx-background-color: rgba(245, 247, 251, 0.82);
+    -fx-background-radius: 8;
+}
+
+.busy-overlay .label {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -hd-text;
+}
+
+/* ---------- readable Arabic and Urdu ---------- */
+
+.body-text {
+    -fx-font-size: 16px;
+    -fx-line-spacing: 3px;
+}
+
+.arabic-text {
+    -fx-font-size: 22px;
+    -fx-line-spacing: 8px;
+    -fx-text-fill: #111827;
+}
+
+.urdu-text {
+    -fx-font-size: 20px;
+    -fx-line-spacing: 6px;
+    -fx-text-fill: #111827;
+}
+
+.text-area.arabic-editor .content {
+    -fx-background-color: -hd-arabic-background;
+}
+
+.text-area.translation-editor .content {
+    -fx-background-color: #f0f7ff;
+}
+
+.text-area.commentary-editor .content {
+    -fx-background-color: #f8f6ee;
+}
+
+.arabic-block {
+    -fx-background-color: -hd-arabic-background;
+    -fx-background-radius: 8;
+    -fx-padding: 12 14 12 14;
+}
+
+.notes-box {
+    -fx-background-color: -hd-notes-background;
+    -fx-border-color: -hd-notes-border;
+    -fx-border-width: 0 0 0 4;
+    -fx-background-radius: 6;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 6;
+}
+
+.notes-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -hd-warning;
+}
+
+.chip {
+    -fx-background-color: -hd-primary-soft;
+    -fx-background-radius: 12;
+    -fx-padding: 3 10 3 10;
+    -fx-text-fill: -hd-primary-dark;
+}
+
+/* ---------- tables, inputs, dialogs ---------- */
+
+.table-view {
+    -fx-background-radius: 6;
+}
+
+.table-view .column-header .label {
+    -fx-font-weight: bold;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: -hd-muted;
+    -fx-font-size: 15px;
+    -fx-padding: 16;
+}
+
+.text-field,
+.text-area,
+.combo-box {
+    -fx-font-size: 15px;
+}
+
+.titled-pane > .title {
+    -fx-font-weight: bold;
+}
+
+.tooltip {
+    -fx-font-size: 13px;
+}
+
+.dialog-pane {
+    -fx-font-size: 14px;
+}
+
+.dialog-pane > .content.label {
+    -fx-line-spacing: 4px;
+    -fx-padding: 4 0 0 0;
+}

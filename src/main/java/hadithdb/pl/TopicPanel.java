@@ -11,7 +11,6 @@ import hadithdb.dto.TopicDTO;
 import hadithdb.exception.DataAccessException;
 import hadithdb.exception.LinksChangedException;
 import hadithdb.exception.RecordNotFoundException;
-import javafx.geometry.Insets;
 import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -22,7 +21,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 
 public class TopicPanel extends BorderPane
@@ -45,7 +43,7 @@ public class TopicPanel extends BorderPane
     {
         this.bo = bo;
         this.changes = changes;
-        this.confirmer = new ClassificationConfirmer(this, "Topic links / موضوع کے روابط");
+        this.confirmer = new ClassificationConfirmer(this, "Topic links / موضوع کے روابط", this::editingName);
 
         TableColumn<TopicDTO, String> nameColumn = FxUi.column("Name / نام", TopicDTO::getName);
         UiText.column(nameColumn);
@@ -71,11 +69,8 @@ public class TopicPanel extends BorderPane
             .font(font);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        setTop(FxUi.pageHeader(ClassificationLabels.TOPICS, rows.field()));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, FxUi.pageHeader(ClassificationLabels.TOPICS, rows.field()), table,
+                Messages.ADMIN_EDIT_HINT, bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         sceneProperty().addListener((o, before, now) ->
         {
@@ -131,11 +126,14 @@ public class TopicPanel extends BorderPane
         }
         try
         {
-            bo.deleteTopic(editingId, confirmer);
+            if (bo.deleteTopic(editingId, confirmer))
+            {
+                bar.deleted();
+            }
         }
         catch (LinksChangedException e)
         {
-            ErrorHandler.showWarning(this, "Review links / روابط", e.getMessage());
+            ErrorHandler.showWarning(this, Messages.REVIEW_LINKS, e.getMessage());
         }
         catch (RecordNotFoundException e)
         {
@@ -145,6 +143,12 @@ public class TopicPanel extends BorderPane
         {
             showDatabaseError(e);
         }
+    }
+
+    /** Name of the definition being edited, for the delete question. */
+    private String editingName()
+    {
+        return bar.editingName();
     }
 
     private void edit(int id)
@@ -233,6 +237,8 @@ public class TopicPanel extends BorderPane
     {
         Label caption = new Label(label);
         caption.setFont(font);
+        caption.getStyleClass().add("field-label");
+        caption.setLabelFor(field);
         GridPane.setValignment(caption, VPos.TOP);
         form.add(caption, 0, row);
         form.add(field, 1, row);

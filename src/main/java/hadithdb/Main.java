@@ -9,10 +9,10 @@ import hadithdb.dal.DALFacade;
 import hadithdb.dal.DBConnection;
 import hadithdb.exception.ConfigurationException;
 import hadithdb.exception.DataAccessException;
+import hadithdb.pl.ErrorHandler;
 import hadithdb.pl.MainWindow;
 import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 
 public class Main extends Application {
@@ -30,23 +30,16 @@ public class Main extends Application {
             window.showCollections();
         } catch (DataAccessException | ConfigurationException error) {
             logger.log(Level.SEVERE, "Startup failed", error);
-            Alert alert = new Alert(Alert.AlertType.ERROR, error.getMessage());
-            alert.setTitle("Startup error");
-            alert.setHeaderText(null);
-            alert.showAndWait();
+            ErrorHandler.showError(null, "Startup error / آغاز میں خرابی", error.getMessage());
             Platform.exit();
         }
     }
 
     private static void reportUnexpectedError(Thread thread, Throwable error) {
         logger.log(Level.SEVERE, thread.getName(), error);
-        String message = "Something went wrong. The application is still running.";
-        Runnable show = () -> {
-            Alert alert = new Alert(Alert.AlertType.ERROR, message);
-            alert.setTitle("Error");
-            alert.setHeaderText(null);
-            alert.showAndWait();
-        };
+        String message = "Something went wrong. The application is still running."
+                + "\nکچھ غلط ہو گیا۔ ایپلیکیشن بدستور چل رہی ہے۔";
+        Runnable show = () -> ErrorHandler.showError(null, "Error / خرابی", message);
         if (Platform.isFxApplicationThread()) {
             show.run();
         } else {

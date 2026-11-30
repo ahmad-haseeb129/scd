@@ -7,12 +7,17 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import hadithdb.dto.GradeDefinitionDTO;
+import hadithdb.exception.ConstraintViolationException;
 import hadithdb.exception.DataAccessException;
 
 public class GradeDefinitionDAO implements IGradeDefinitionDAO
 {
+    private static final Logger LOG = Logger.getLogger(GradeDefinitionDAO.class.getName());
+
     private static final String COLUMNS = "id, label, urdu_explanation";
 
     @Override
@@ -33,7 +38,7 @@ public class GradeDefinitionDAO implements IGradeDefinitionDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not save the grade.", e);
+            throw failure("Could not save the grade.", e);
         }
     }
 
@@ -51,7 +56,7 @@ public class GradeDefinitionDAO implements IGradeDefinitionDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not save the grade.", e);
+            throw failure("Could not save the grade.", e);
         }
     }
 
@@ -70,7 +75,7 @@ public class GradeDefinitionDAO implements IGradeDefinitionDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not delete the grade.", e);
+            throw failure("Could not delete the grade.", e);
         }
     }
 
@@ -93,7 +98,7 @@ public class GradeDefinitionDAO implements IGradeDefinitionDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not read the grade.", e);
+            throw failure("Could not read the grade.", e);
         }
     }
 
@@ -114,7 +119,7 @@ public class GradeDefinitionDAO implements IGradeDefinitionDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not read the grades.", e);
+            throw failure("Could not read the grades.", e);
         }
     }
 
@@ -132,8 +137,19 @@ public class GradeDefinitionDAO implements IGradeDefinitionDAO
         }
         catch (SQLException e)
         {
-            throw new DataAccessException("Could not read the grade.", e);
+            throw failure("Could not read the grade.", e);
         }
+    }
+
+    private DataAccessException failure(String what, SQLException e)
+    {
+        LOG.log(Level.SEVERE, what, e);
+        String sqlState = e.getSQLState();
+        if (sqlState != null && sqlState.startsWith("23"))
+        {
+            return new ConstraintViolationException(e);
+        }
+        return new DataAccessException(what, e);
     }
 
     private GradeDefinitionDTO toDTO(ResultSet row) throws SQLException

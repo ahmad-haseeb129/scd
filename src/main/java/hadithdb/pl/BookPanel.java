@@ -9,7 +9,6 @@ import hadithdb.bll.ValidationException;
 import hadithdb.dto.BookDTO;
 import hadithdb.exception.DataAccessException;
 import hadithdb.exception.RecordNotFoundException;
-import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -18,7 +17,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 
 public class BookPanel extends BorderPane {
 
@@ -46,11 +44,11 @@ public class BookPanel extends BorderPane {
         this.window = window;
         this.collectionId = collectionId;
 
-        table.getColumns().add(FxUi.column("Number", (BookDTO b) -> String.valueOf(b.getBookNumber())));
-        TableColumn<BookDTO, String> titleColumn = FxUi.column("Title", BookDTO::getTitle);
+        table.getColumns().add(FxUi.column(Messages.NUMBER, (BookDTO b) -> String.valueOf(b.getBookNumber())));
+        TableColumn<BookDTO, String> titleColumn = FxUi.column(Messages.TITLE, BookDTO::getTitle);
         UiText.column(titleColumn);
         table.getColumns().add(titleColumn);
-        rows = new SearchTable<>(table, "This collection has no books yet. Fill in the form below to add one.",
+        rows = new SearchTable<>(table, Messages.BOOK_EMPTY,
                 b -> SearchTable.join(b.getBookNumber(), b.getTitle()));
         table.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> {
             if (now != null) {
@@ -67,19 +65,18 @@ public class BookPanel extends BorderPane {
         descriptionArea.setPrefRowCount(4);
         UiText.description(descriptionArea);
 
-        bar = new FormBar("book", this::onSave, this::onDelete, this::clearForm);
-        Button openChapters = new Button("Open chapters");
-        Button openGlossary = new Button("Open glossary");
+        bar = new FormBar("book", this::onSave, this::onDelete, this::clearForm)
+            .texts(Messages.newHeading("book", "کتاب"), Messages.addNew("book", "کتاب"),
+                Messages.SAVE_CHANGES, Messages.DELETE, Messages.CANCEL, Messages.EDITING);
+        Button openChapters = FxUi.secondary(new Button(Messages.OPEN_CHAPTERS));
+        Button openGlossary = FxUi.secondary(new Button(Messages.OPEN_GLOSSARY));
         openChapters.setOnAction(e -> window.showChapters(editingId));
         openGlossary.setOnAction(e -> window.showBookGlossary(editingId));
         bar.extras(openChapters, openGlossary);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        setTop(FxUi.pageHeader("Books", rows.field()));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, FxUi.pageHeader(Messages.BOOKS, rows.field()), table, Messages.ADMIN_HINT,
+                bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         loadBooks();
     }
@@ -90,7 +87,7 @@ public class BookPanel extends BorderPane {
         try {
             number = Integer.parseInt(numberField.getText().trim());
         } catch (NumberFormatException e) {
-            errorLabel.setText("Book number must be a whole number. Please enter a value like 1.");
+            errorLabel.setText(Messages.WHOLE_NUMBER_BOOK);
             numberField.requestFocus();
             return;
         }
@@ -115,11 +112,12 @@ public class BookPanel extends BorderPane {
     }
 
     private void onDelete() {
-        IConfirmer confirmer = new FxConfirmer(this);
+        IConfirmer confirmer = new FxConfirmer(this, bar.editingName());
         try {
             if (bo.deleteBook(editingId, confirmer)) {
                 dataChanges.publish(DataChangeType.BOOK);
                 loadBooks();
+                bar.deleted();
             }
         } catch (RecordNotFoundException e) {
             ErrorHandler.showNotFound(this, e);
@@ -145,7 +143,7 @@ public class BookPanel extends BorderPane {
         titleField.setText(dto.getTitle());
         descriptionArea.setText(dto.getDescription());
         errorLabel.setText(" ");
-        bar.editMode("Book " + dto.getBookNumber() + ": " + dto.getTitle());
+        bar.editMode(Messages.numbered("Book", "کتاب", dto.getBookNumber(), dto.getTitle()));
     }
 
     private void loadBooks() {
@@ -183,10 +181,10 @@ public class BookPanel extends BorderPane {
 
     private GridPane buildForm() {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Number *", numberField);
-        FxUi.addRow(form, 1, "Title *", titleField);
+        FxUi.addRow(form, 0, Messages.NUMBER + " *", numberField);
+        FxUi.addRow(form, 1, Messages.TITLE + " *", titleField);
         form.add(errorLabel, 1, 2);
-        FxUi.addRow(form, 3, "Description", descriptionArea);
+        FxUi.addRow(form, 3, Messages.DESCRIPTION, descriptionArea);
         return form;
     }
 }

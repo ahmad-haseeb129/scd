@@ -128,7 +128,7 @@ class ReaderWindowTest
                 Button add = primary.getScene().getRoot().lookupAll(".button").stream()
                         .filter(node -> node instanceof Button)
                         .map(Button.class::cast)
-                        .filter(button -> "Add collection".equals(button.getText()))
+                        .filter(button -> button.getText().startsWith("Add collection"))
                         .findFirst().orElseThrow();
                 int before = data.collectionReads;
                 add.fire(); // Blank name must not publish a change.

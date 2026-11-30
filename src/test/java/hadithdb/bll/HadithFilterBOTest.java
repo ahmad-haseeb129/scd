@@ -78,6 +78,54 @@ class HadithFilterBOTest
         assertEquals(Collections.singletonList(second), bo.filter(defaults.toBuilder().topic(5).build(), original, true));
     }
 
+    // ---- each filter type and combinations, without a database (NFR-MT-02 / MT-05) ----
+    // The stub answers with fixed rows; the membership rule itself lives in the DAO's SQL and is
+    // covered by HadithFilterDatabaseTest. These pin what the business layer does with a filter.
+
+    @Test void eachFilterType_isForwardedAloneAndOnlyItsMatchesAreReturned()
+    {
+        HadithFilterCriteria[] single = {
+            defaults.toBuilder().collection(1).build(),
+            defaults.toBuilder().collection(1).book(2).build(),
+            defaults.toBuilder().collection(1).book(2).chapter(3).build(),
+            defaults.toBuilder().narrator(4).build(),
+            defaults.toBuilder().topic(5).build(),
+            defaults.toBuilder().grade(6).build(),
+        };
+        for (HadithFilterCriteria c : single)
+        {
+            dal.rows = Collections.singletonList(record(2, "R2"));
+            List<HadithSummaryDTO> rows = bo.filter(c, original, true);
+            assertEquals(c.getCollectionId(), dal.criteria.getCollectionId());
+            assertEquals(c.getBookId(), dal.criteria.getBookId());
+            assertEquals(c.getChapterId(), dal.criteria.getChapterId());
+            assertEquals(c.getNarratorId(), dal.criteria.getNarratorId());
+            assertEquals(c.getTopicId(), dal.criteria.getTopicId());
+            assertEquals(c.getGradeId(), dal.criteria.getGradeId());
+            assertEquals(Collections.singletonList(second), rows, c.toString());
+        }
+    }
+
+    @Test void combinedFilters_areSentTogetherAndTheResultIsTheirCommonMatches()
+    {
+        dal.rows = Collections.singletonList(record(10, "R1"));
+        HadithFilterCriteria both = defaults.toBuilder().narrator(4).topic(5).grade(6).build();
+        List<HadithSummaryDTO> rows = bo.filter(both, original, true);
+        assertEquals(4, dal.criteria.getNarratorId());
+        assertEquals(5, dal.criteria.getTopicId());
+        assertEquals(6, dal.criteria.getGradeId());
+        assertEquals(Arrays.asList(10, 2), dal.criteria.getBaseHadithIds());
+        assertEquals(Collections.singletonList(first), rows);
+    }
+
+    @Test void resultCount_isTheNumberOfMatchingRowsInsideTheCurrentSet()
+    {
+        dal.rows = Arrays.asList(record(10, "R1"), record(2, "R2"), record(99, "R99"));
+        assertEquals(2, bo.filter(defaults.toBuilder().topic(5).build(), original, true).size());
+        dal.rows = Collections.singletonList(record(2, "R2"));
+        assertEquals(1, bo.filter(defaults.toBuilder().topic(5).build(), original, true).size());
+    }
+
     @Test void invalidHierarchyRejected()
     {
         assertThrows(ValidationException.class, () -> bo.filter(defaults.toBuilder().book(2).build()));

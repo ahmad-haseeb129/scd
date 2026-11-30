@@ -34,27 +34,27 @@ import hadithdb.pl.MainWindow.Crumb;
 public class ReaderController
 {
     private static final String COLLECTIONS = "Collections / "
-            + "\u0645\u062C\u0645\u0648\u0639\u06D2";
+            + "مجموعے";
     private static final String BOOKS = "Books / "
-            + "\u06A9\u062A\u0627\u0628\u06CC\u06BA";
+            + "کتابیں";
     private static final String CHAPTERS = "Chapters / "
-            + "\u0627\u0628\u0648\u0627\u0628";
+            + "ابواب";
     private static final String HADITH = "Hadith / "
-            + "\u0627\u062D\u0627\u062F\u06CC\u062B";
+            + "احادیث";
     private static final String NAME = "Name / "
-            + "\u0646\u0627\u0645";
+            + "نام";
     private static final String TITLE = "Title / "
-            + "\u0639\u0646\u0648\u0627\u0646";
+            + "عنوان";
     private static final String SOURCE_REFERENCE = "Source reference / "
-            + "\u062D\u0648\u0627\u0644\u06C1";
+            + "حوالہ";
     private static final String BOOK_GLOSSARY = "Book glossary / "
-            + "\u06A9\u062A\u0627\u0628 \u06A9\u06CC \u0644\u063A\u062A";
+            + "کتاب کی لغت";
     private static final String CHAPTER_GLOSSARY = "Chapter glossary / "
-            + "\u0628\u0627\u0628 \u06A9\u06CC \u0644\u063A\u062A";
+            + "باب کی لغت";
     private static final String GLOSSARY = "Glossary / "
-            + "\u0644\u063A\u062A";
+            + "لغت";
 
-    private static final String SEARCH = "Search / \u062A\u0644\u0627\u0634";
+    private static final String SEARCH = "Search / تلاش";
 
     private static final Logger LOG = Logger.getLogger(ReaderController.class.getName());
 
@@ -223,8 +223,7 @@ public class ReaderController
     {
         if (hadithDetailsOpener == null)
         {
-            ErrorHandler.showWarning(shown, "Hadith details / حدیث کی تفصیل",
-                "The detail view is not connected yet. / تفصیلی منظر ابھی منسلک نہیں ہے۔");
+            ErrorHandler.showWarning(shown, Messages.HADITH_DETAILS, Messages.DETAILS_UNAVAILABLE);
             return;
         }
         hadithDetailsOpener.accept(hadithId, onBack);
@@ -243,8 +242,7 @@ public class ReaderController
         }
         if (hadithDetailsOpener == null)
         {
-            ErrorHandler.showWarning(dailyPanel, "Hadith details / حدیث کی تفصیل",
-                "The UC-11 detail view is not connected yet. / تفصیلی منظر ابھی منسلک نہیں ہے۔");
+            ErrorHandler.showWarning(dailyPanel, Messages.HADITH_DETAILS, Messages.DETAILS_UNAVAILABLE);
             return;
         }
         hadithDetailsOpener.accept(hadithId, this::showDailyHadith);
@@ -320,8 +318,8 @@ public class ReaderController
             BrowsePanel panel = new BrowsePanel(COLLECTIONS, NAME, bo.collectionRows(),
                     ReaderBO.NO_COLLECTIONS, this::showBooks, null, null, null,
                     "View all Hadith / تمام احادیث", business == null ? null : () -> showScopeHadith(0, 0));
-            liveBrowse(panel, bo::collectionRows, ArrayList::new, DataChangeType.COLLECTION);
-            show(panel, new ArrayList<>());
+            liveBrowse(panel, bo::collectionRows, this::rootTrail, DataChangeType.COLLECTION);
+            show(panel, rootTrail());
         }, null);
     }
 
@@ -376,6 +374,14 @@ public class ReaderController
         }, this::showCollections);
     }
 
+    /** The reader's top level still names itself in the breadcrumb line: "Collections". */
+    private List<Crumb> rootTrail()
+    {
+        List<Crumb> trail = new ArrayList<>();
+        trail.add(new Crumb(COLLECTIONS, null));
+        return trail;
+    }
+
     private List<Crumb> scopeTrail(int collectionId, int bookId)
     {
         List<Crumb> trail = bookId > 0 ? bookTrail(bookId)
@@ -426,18 +432,27 @@ public class ReaderController
 
     public void showBookGlossary(int bookId)
     {
+        // Opened from the Books list, so Back returns to the books of the same collection.
         guarded(() -> showGlossary(BOOK_GLOSSARY, ReaderBO.NO_BOOK_GLOSSARY,
-                () -> bo.bookGlossary(bookId), () -> bookTrail(bookId)), this::showCollections);
+                () -> bo.bookGlossary(bookId), () -> bookTrail(bookId),
+                () -> showBooks(bo.collectionIdOfBook(bookId))), this::showCollections);
     }
 
     public void showChapterGlossary(int chapterId)
     {
+        // Opened from the Chapters list, so Back returns to the chapters of the same book.
         guarded(() -> showGlossary(CHAPTER_GLOSSARY, ReaderBO.NO_CHAPTER_GLOSSARY,
-                () -> bo.chapterGlossary(chapterId), () -> chapterTrail(chapterId)), this::showCollections);
+                () -> bo.chapterGlossary(chapterId), () -> chapterTrail(chapterId),
+                () -> showChapters(bo.bookIdOfChapter(chapterId))), this::showCollections);
     }
 
+    /**
+     * A glossary's Back goes to the list it was opened from, not to the previous breadcrumb: the
+     * trail ends "Book" > "Glossary", but the glossary was opened from the Books list, and the
+     * book crumb itself leads into that book's chapters.
+     */
     private void showGlossary(String heading, String empty, Supplier<List<GlossaryEntryDTO>> load,
-            Supplier<List<Crumb>> loadTrail)
+            Supplier<List<Crumb>> loadTrail, Runnable back)
     {
         List<Crumb> trail = loadTrail.get();
         trail.add(new Crumb(GLOSSARY, null));
@@ -448,7 +463,7 @@ public class ReaderController
             panel.replaceEntries(load.get());
             window.updateReaderTrail(panel, updated);
         }), DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER, DataChangeType.GLOSSARY);
-        show(panel, trail);
+        show(panel, trail, back);
     }
 
     private void refreshReader(Node panel, Runnable refresh)
@@ -469,7 +484,8 @@ public class ReaderController
         }
         catch (ValidationException e)
         {
-            ErrorHandler.showWarning(panel, "Reader data changed", e.getMessage());
+            LOG.log(Level.INFO, "Reader page could not be refreshed", e);
+            ErrorHandler.showWarning(panel, Messages.READER_DATA_CHANGED, Messages.READER_DATA_CHANGED_TEXT);
         }
         catch (DataAccessException e)
         {
@@ -505,7 +521,12 @@ public class ReaderController
 
     private void show(Node panel, List<Crumb> trail)
     {
-        Runnable back = trail.size() > 1 ? trail.get(trail.size() - 2).action() : null;
+        show(panel, trail, trail.size() > 1 ? trail.get(trail.size() - 2).action() : null);
+    }
+
+    /** Back is normally one breadcrumb up; a screen opened from somewhere else passes its own. */
+    private void show(Node panel, List<Crumb> trail, Runnable back)
+    {
         if (panel instanceof BrowsePanel)
         {
             ((BrowsePanel) panel).setBackAction(back);

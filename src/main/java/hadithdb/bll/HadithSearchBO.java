@@ -13,6 +13,7 @@ import java.util.Set;
 
 import hadithdb.dal.IDALFacade;
 import hadithdb.dto.HadithDTO;
+import hadithdb.dto.HadithSortOrder;
 import hadithdb.dto.HadithSummaryDTO;
 import hadithdb.dto.SearchRecordDTO;
 import hadithdb.dto.SearchTextDTO;
@@ -172,7 +173,10 @@ public class HadithSearchBO
             return Collections.emptyList();
         }
 
-        List<SearchRecordDTO> records = dal.getAllSearchRecords();
+        // Equal scores are broken by source reference (BR-09, SRS 6.3 step 8): the rank each
+        // candidate carries is its position in HADITH_REFERENCE order, which itself falls back to
+        // source order and then the Hadith id, so the order is always fully deterministic.
+        List<SearchRecordDTO> records = HadithOrdering.sorted(dal.getAllSearchRecords(), HadithSortOrder.HADITH_REFERENCE);
         Map<Integer, SearchRecordDTO> recordById = new HashMap<>();
         Map<Integer, Integer> rankById = new HashMap<>();
         for (int rank = 0; rank < records.size(); rank++)

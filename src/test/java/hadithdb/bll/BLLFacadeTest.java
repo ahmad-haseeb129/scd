@@ -150,6 +150,22 @@ class BLLFacadeTest
     }
 
     @Test
+    void narrators_isProvidedByTheFacadeAndIsTheSameInstanceEachTime()
+    {
+        assertNotNull(facade.narrators());
+        assertSame(facade.narrators(), facade.narrators());
+    }
+
+    @Test
+    void narrators_blankDisplayName_failsWithTheSameValidationException()
+    {
+        ValidationException error = assertThrows(ValidationException.class,
+            () -> facade.narrators().saveNarrator(new hadithdb.dto.NarratorDTO(0, " ", null, null, null, null)));
+
+        assertEquals("Display name", error.getField());
+    }
+
+    @Test
     void reader_isProvidedByTheFacadeAndIsTheSameInstanceEachTime()
     {
         assertNotNull(facade.reader());

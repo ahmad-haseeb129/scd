@@ -1,41 +1,44 @@
 package hadithdb.pl;
 
+import java.util.function.Supplier;
+
 import hadithdb.bll.IConfirmer;
 import hadithdb.dto.DeletionImpactDTO;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
 
+/** Delete confirmation for a topic or grade definition; uses the shared dialog of FxConfirmer. */
 public class ClassificationConfirmer implements IConfirmer
 {
     private final Node parent;
     private final String links;
+    private final Supplier<String> name;
 
     public ClassificationConfirmer(Node parent, String links)
     {
+        this(parent, links, () -> null);
+    }
+
+    /** @param name supplies the definition being deleted, so the question can name it */
+    public ClassificationConfirmer(Node parent, String links, Supplier<String> name)
+    {
         this.parent = parent;
         this.links = links;
+        this.name = name;
     }
 
     @Override
     public boolean confirm(DeletionImpactDTO impact)
     {
-        String message = "Delete this definition? کیا یہ تعریف حذف کر دیں؟";
-        message += "\n" + links + " (" + impact.getHadithAssociations() + ")";
-        message += "\nLinked entries will be removed. حدیث کے متعلقہ روابط حذف ہوں گے۔";
-        message += "\nHadith records are kept. احادیث محفوظ رہیں گی۔";
+        return FxConfirmer.ask(parent, Messages.CONFIRM_DELETE_TITLE, message(name.get(), links, impact));
+    }
 
-        ButtonType delete = new ButtonType("Delete / حذف کریں", ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Cancel / منسوخ کریں", ButtonBar.ButtonData.CANCEL_CLOSE);
-        Alert alert = new Alert(Alert.AlertType.WARNING, message, delete, cancel);
-        alert.setTitle("Confirm / تصدیق");
-        alert.setHeaderText(null);
-        alert.getDialogPane().setStyle("-fx-font-family: '" + UiFonts.arabicCapable(14).getFamily() + "';");
-        ((Button) alert.getDialogPane().lookupButton(delete)).setDefaultButton(false);
-        ((Button) alert.getDialogPane().lookupButton(cancel)).setDefaultButton(true);
-        ErrorHandler.setOwner(alert, parent);
-        return alert.showAndWait().orElse(cancel) == delete;
+    static String message(String name, String links, DeletionImpactDTO impact)
+    {
+        String message = Messages.deleteQuestion(name);
+        message += "\n\n" + links + " (" + impact.getHadithAssociations() + ")";
+        message += "\n" + Messages.LINKS_REMOVED;
+        message += "\nHadith records are kept. احادیث محفوظ رہیں گی۔";
+        message += "\n\n" + Messages.CANNOT_UNDO;
+        return message;
     }
 }

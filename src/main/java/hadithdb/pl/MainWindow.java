@@ -18,7 +18,6 @@ import hadithdb.dto.ChapterDTO;
 import hadithdb.dto.CollectionDTO;
 import hadithdb.exception.DataAccessException;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -28,32 +27,27 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 
 public class MainWindow {
 
-    private static final String NAV_IDLE = "-fx-background-color: transparent; -fx-text-fill: #1b2a3a;";
-    private static final String NAV_HOVER = "-fx-background-color: #dde5ef; -fx-text-fill: #1b2a3a;";
-    private static final String ADMIN_MODE = "Admin\n"
-            + "\u0645\u0646\u062A\u0638\u0645";
-    private static final String READER_MODE = "Reader\n"
-            + "\u0642\u0627\u0631\u06CC";
-    private static final String BROWSE = "Browse / "
-            + "\u0628\u0631\u0627\u0624\u0632";
-    private static final String SEARCH = "Search / \u062A\u0644\u0627\u0634";
-    private static final String MODE_CAPTION = "Mode / "
-            + "\u0645\u0648\u0688";
-    private static final String MODE_IDLE = "-fx-text-fill: #1b2a3a;";
-    private static final String NAV_ACTIVE = "-fx-base: #1f5fa8; -fx-text-fill: white; -fx-font-weight: bold;";
+    private static final String ADMIN_MODE = Messages.ADMIN_MODE;
+    private static final String READER_MODE = Messages.READER_MODE;
+    private static final String BROWSE = Messages.NAV_BROWSE;
+    private static final String SEARCH = Messages.NAV_SEARCH;
+    private static final String MODE_CAPTION = Messages.MODE;
+    private static final double MIN_WIDTH = 900;
+    private static final double MIN_HEIGHT = 600;
 
     private final Stage stage;
     private final BLLFacade business;
@@ -69,6 +63,7 @@ public class MainWindow {
 
     private final BorderPane content = new BorderPane();
     private final HBox crumbs = new HBox(6);
+    private List<Crumb> lastTrail = List.of();
     private final ToggleGroup nav = new ToggleGroup();
     private final ToggleButton collectionsNav;
     private final ToggleButton narratorsNav;
@@ -103,29 +98,29 @@ public class MainWindow {
         this.bookBO = business.books();
         this.chapterBO = business.chapters();
 
-        collectionsNav = navButton("Collections", this::showCollections);
-        narratorsNav = navButton("Narrators", this::showNarrators);
-        topicsNav = navButton("Topics", this::showTopics);
-        gradesNav = navButton("Grades", this::showGrades);
+        collectionsNav = navButton(Messages.NAV_COLLECTIONS, this::showCollections);
+        narratorsNav = navButton(Messages.NAV_NARRATORS, this::showNarrators);
+        topicsNav = navButton(Messages.NAV_TOPICS, this::showTopics);
+        gradesNav = navButton(Messages.NAV_GRADES, this::showGrades);
         reader = new ReaderController(business.reader(), business.dailyHadith(), business.search(), this, business, dataChanges);
         reader.setHadithDetailsOpener(this::showHadithDetails);
         readerNav = navButton(BROWSE, reader::showCollections);
-        dailyHadithNav = navButton("Hadith of the Day\nآج کی حدیث", reader::showDailyHadith);
-        dailyHadithNav.setWrapText(true);
-        dailyHadithNav.setFont(UiFonts.arabicCapable(13));
+        dailyHadithNav = navButton(Messages.NAV_DAILY, reader::showDailyHadith);
         dailyHadithNav.setId("daily-nav");
         searchNav = navButton(SEARCH, reader::showSearch);
         searchNav.setId("reader-search-nav");
         readerNav.setId("reader-browse-nav");
         readerMode.setId("reader-mode");
 
-        Label appTitle = new Label("Hadith Database");
-        appTitle.setFont(Font.font(Font.getDefault().getFamily(), FontWeight.BOLD, 17));
-        appTitle.setPadding(new Insets(0, 0, 10, 4));
+        Label appTitle = new Label(Messages.APP_TITLE);
+        appTitle.getStyleClass().add("app-title");
+        appTitle.setWrapText(true);
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
-        Button exit = new Button(readerOnly ? "Close" : "Exit");
+        Button exit = FxUi.secondary(new Button(readerOnly ? Messages.CLOSE : Messages.EXIT));
         exit.setMaxWidth(Double.MAX_VALUE);
+        FxUi.tip(exit, readerOnly ? "Close this reader window / یہ ونڈو بند کریں"
+                : "Close the application / ایپلیکیشن بند کریں");
         exit.setOnAction(e -> {
             if (readerOnly) stage.close();
             else Platform.exit();
@@ -136,20 +131,22 @@ public class MainWindow {
             navBox.getChildren().addAll(readerNav, searchNav, dailyHadithNav);
         } else {
             navBox.getChildren().addAll(collectionsNav, narratorsNav, topicsNav, gradesNav);
-            Button openReader = new Button("Open Reader in New Window");
+            Button openReader = FxUi.secondary(new Button(Messages.OPEN_READER_WINDOW));
             openReader.setId("open-reader-window");
+            FxUi.tip(openReader, Messages.OPEN_READER_WINDOW_TIP);
             openReader.setWrapText(true);
             openReader.setMaxWidth(Double.MAX_VALUE);
             openReader.setOnAction(e -> openReaderWindow());
             sidebar.getChildren().addAll(buildModeSwitch(), openReader);
         }
         sidebar.getChildren().addAll(navBox, spacer, new Separator(), exit);
-        sidebar.setPadding(new Insets(16, 12, 16, 12));
-        sidebar.setPrefWidth(190);
-        sidebar.setStyle("-fx-background-color: #eef2f7; -fx-border-color: transparent #d5dde8 transparent transparent;");
+        sidebar.getStyleClass().add("sidebar");
+        sidebar.setPrefWidth(214);
+        sidebar.setMinWidth(180);
 
         crumbs.setAlignment(Pos.CENTER_LEFT);
-        crumbs.setPadding(new Insets(10, 10, 0, 10));
+        crumbs.getStyleClass().add("breadcrumbs");
+        crumbs.setAccessibleText(Messages.CRUMBS);
         VBox main = new VBox(crumbs, content);
         VBox.setVgrow(content, Priority.ALWAYS);
 
@@ -157,8 +154,13 @@ public class MainWindow {
         shell.setLeft(sidebar);
         shell.setCenter(main);
 
-        stage.setTitle(readerOnly ? "Hadith Database — Reader" : "Hadith Database");
-        stage.setScene(new Scene(shell, 1100, 720));
+        stage.setTitle(readerOnly ? Messages.READER_WINDOW_TITLE : Messages.APP_TITLE);
+        Scene scene = new Scene(shell, 1100, 720);
+        FxUi.applyTheme(scene);
+        installShortcuts(scene);
+        stage.setScene(scene);
+        stage.setMinWidth(MIN_WIDTH);
+        stage.setMinHeight(MIN_HEIGHT);
         stage.centerOnScreen();
         if (!readerOnly) {
             attachDefinitionBridge();
@@ -238,13 +240,13 @@ public class MainWindow {
 
     public void showBookGlossary(int bookId) {
         List<Crumb> trail = bookTrail(bookId);
-        trail.add(new Crumb("Glossary", null));
+        trail.add(new Crumb(Messages.GLOSSARY, null));
         show(collectionsNav, new GlossaryPanel(business.glossaries(), bookId, 0, dataChanges), trail);
     }
 
     public void showChapterGlossary(int chapterId) {
         List<Crumb> trail = chapterTrail(chapterId);
-        trail.add(new Crumb("Glossary", null));
+        trail.add(new Crumb(Messages.GLOSSARY, null));
         show(collectionsNav, new GlossaryPanel(business.glossaries(), 0, chapterId, dataChanges), trail);
     }
 
@@ -286,7 +288,7 @@ public class MainWindow {
 
     private VBox buildModeSwitch() {
         Label caption = new Label(MODE_CAPTION);
-        caption.setStyle("-fx-text-fill: #5b6b7d; -fx-font-size: 11;");
+        caption.getStyleClass().add("hint");
         adminMode.setToggleGroup(modes);
         readerMode.setToggleGroup(modes);
         modes.selectedToggleProperty().addListener((o, was, now) -> {
@@ -298,11 +300,12 @@ public class MainWindow {
             button.setMaxWidth(Double.MAX_VALUE);
             button.setTextAlignment(TextAlignment.CENTER);
             HBox.setHgrow(button, Priority.ALWAYS);
-            button.setStyle(MODE_IDLE);
-            button.selectedProperty().addListener((o, was, selected) -> button.setStyle(selected ? NAV_ACTIVE : MODE_IDLE));
+            button.getStyleClass().add("mode-button");
         }
         adminMode.setOnAction(e -> showCollections());
         readerMode.setOnAction(e -> reader.showCollections());
+        FxUi.tip(adminMode, "Manage collections, narrators, topics and grades / مجموعے، راوی، موضوعات اور درجات کا انتظام");
+        FxUi.tip(readerMode, "Read, search and browse the Hadith / احادیث پڑھیں، تلاش کریں اور براؤز کریں");
         adminMode.setSelected(true);
         HBox switcher = new HBox(0, adminMode, readerMode);
         return new VBox(3, caption, switcher);
@@ -324,6 +327,7 @@ public class MainWindow {
         setMode(section == readerNav || section == dailyHadithNav || section == searchNav);
         nav.selectToggle(section);
         content.setCenter(panel);
+        lastTrail = List.copyOf(trail);
         showCrumbs(trail);
         if (!stage.isShowing()) {
             stage.show();
@@ -332,7 +336,7 @@ public class MainWindow {
 
     private List<Crumb> collectionTrail(int collectionId) {
         List<Crumb> trail = new ArrayList<>();
-        trail.add(new Crumb("Collections", this::showCollections));
+        trail.add(new Crumb(Messages.COLLECTIONS, this::showCollections));
         String name = "…";
         try {
             CollectionDTO collection = collectionBO.getCollection(collectionId);
@@ -354,7 +358,7 @@ public class MainWindow {
             book = null;
         }
         List<Crumb> trail = book != null ? collectionTrail(book.getCollectionId()) : unknownTrail();
-        String label = book != null ? "Book " + book.getBookNumber() + ": " + book.getTitle() : "…";
+        String label = book != null ? Messages.numbered("Book", "کتاب", book.getBookNumber(), book.getTitle()) : "…";
         trail.add(new Crumb(label, () -> showChapters(bookId)));
         return trail;
     }
@@ -367,14 +371,15 @@ public class MainWindow {
             chapter = null;
         }
         List<Crumb> trail = chapter != null ? bookTrail(chapter.getBookId()) : unknownTrail();
-        String label = chapter != null ? "Chapter " + chapter.getChapterNumber() + ": " + chapter.getTitle() : "…";
+        String label = chapter != null
+                ? Messages.numbered("Chapter", "باب", chapter.getChapterNumber(), chapter.getTitle()) : "…";
         trail.add(new Crumb(label, () -> showHadith(chapterId)));
         return trail;
     }
 
     private List<Crumb> unknownTrail() {
         List<Crumb> trail = new ArrayList<>();
-        trail.add(new Crumb("Collections", this::showCollections));
+        trail.add(new Crumb(Messages.COLLECTIONS, this::showCollections));
         return trail;
     }
 
@@ -384,21 +389,25 @@ public class MainWindow {
 
     private void showCrumbs(List<Crumb> trail) {
         crumbs.getChildren().clear();
-        boolean visible = trail.size() > 1;
+        // shown whenever a screen gives a trail; the reader's top level gives just "Collections"
+        boolean visible = !trail.isEmpty();
         crumbs.setVisible(visible);
         crumbs.setManaged(visible);
         for (int i = 0; i < trail.size(); i++) {
             Crumb crumb = trail.get(i);
             boolean last = i == trail.size() - 1;
             if (i > 0) {
-                crumbs.getChildren().add(new Label("›"));
+                Label separator = new Label(">");
+                separator.getStyleClass().add("crumb-separator");
+                crumbs.getChildren().add(separator);
             }
             if (last || crumb.go == null) {
                 Label current = new Label(crumb.text);
-                current.setFont(Font.font(Font.getDefault().getFamily(), FontWeight.BOLD, Font.getDefault().getSize()));
+                current.getStyleClass().add("crumb-current");
                 crumbs.getChildren().add(current);
             } else {
                 Hyperlink link = new Hyperlink(crumb.text);
+                link.getStyleClass().add("crumb");
                 link.setOnAction(e -> crumb.go.run());
                 crumbs.getChildren().add(link);
             }
@@ -410,14 +419,9 @@ public class MainWindow {
         button.setToggleGroup(nav);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAlignment(Pos.CENTER_LEFT);
-        button.setPadding(new Insets(8, 12, 8, 12));
-        button.setStyle(NAV_IDLE);
-        button.selectedProperty().addListener((o, was, selected) -> button.setStyle(selected ? NAV_ACTIVE : NAV_IDLE));
-        button.hoverProperty().addListener((o, was, hovering) -> {
-            if (!button.isSelected()) {
-                button.setStyle(hovering ? NAV_HOVER : NAV_IDLE);
-            }
-        });
+        button.setWrapText(true);
+        button.getStyleClass().add("nav-button");
+        button.setAccessibleText(text.replace('\n', ' '));
         button.setOnAction(e -> open.run());
         return button;
     }
@@ -436,8 +440,81 @@ public class MainWindow {
         }
     }
 
+    /** Keyboard shortcuts; each one only triggers an action that already has a button. */
+    private void installShortcuts(Scene scene) {
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN), this::focusSearch);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN), this::goBack);
+        KeyCode[] digits = {KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3, KeyCode.DIGIT4, KeyCode.DIGIT5};
+        for (int i = 0; i < digits.length; i++) {
+            int index = i;
+            scene.getAccelerators().put(new KeyCodeCombination(digits[i], KeyCombination.SHORTCUT_DOWN),
+                    () -> openSidebarItem(index));
+        }
+        navBox.setAccessibleHelp(Messages.SHORTCUTS_TIP);
+    }
+
+    /** Ctrl+F: the reader opens its Search screen; an admin list focuses its own search box. */
+    private void focusSearch() {
+        boolean reading = readerOnly || readerMode.isSelected();
+        if (reading && !(content.getCenter() instanceof SearchPanel)) {
+            reader.showSearch();
+        }
+        Node page = content.getCenter();
+        if (page == null) return;
+        Node field = page.lookup("#search-query");
+        if (field == null) field = page.lookup(".page-search");
+        if (field != null && !field.isDisabled()) field.requestFocus();
+    }
+
+    /** Alt+Left: presses the Back button of the screen being shown, if it has one. */
+    private void goBack() {
+        Node page = content.getCenter();
+        if (page == null) return;
+        for (String selector : new String[] {"#details-back", "#browse-back", ".back-button"}) {
+            for (Node node : page.lookupAll(selector)) {
+                if (node instanceof Button && shownAndEnabled(node)) {
+                    ((Button) node).fire();
+                    return;
+                }
+            }
+        }
+    }
+
+    private static boolean shownAndEnabled(Node node) {
+        if (node.isDisabled() || node.getScene() == null) return false;
+        for (Node current = node; current != null; current = current.getParent()) {
+            if (!current.isVisible()) return false;
+        }
+        return true;
+    }
+
+    /** Ctrl+1 … Ctrl+5: the sidebar items of the current mode, top to bottom. */
+    private void openSidebarItem(int index) {
+        if (index < navBox.getChildren().size() && navBox.getChildren().get(index) instanceof ToggleButton) {
+            ToggleButton item = (ToggleButton) navBox.getChildren().get(index);
+            item.fire();
+            item.requestFocus();
+        }
+    }
+
+    /** The details page continues the trail it was opened from; its last step leads Back. */
+    private List<Crumb> detailsTrail(Runnable onBack) {
+        List<Crumb> trail = new ArrayList<>();
+        List<Crumb> from = lastTrail;
+        if (from.isEmpty() && content.getCenter() instanceof DailyHadithPanel) {
+            from = List.of(new Crumb(DailyHadithPanel.HEADING, null));
+        }
+        for (int i = 0; i < from.size(); i++) {
+            Crumb crumb = from.get(i);
+            trail.add(i == from.size() - 1 ? new Crumb(crumb.text, onBack) : crumb);
+        }
+        trail.add(new Crumb(Messages.HADITH_DETAILS, null));
+        return trail;
+    }
+
     void showHadithDetails(int hadithId, Runnable onBack) {
         HadithDetailsPanel panel = new HadithDetailsPanel(onBack);
+        List<Crumb> trail = detailsTrail(onBack);
         AtomicReference<Task<HadithDetailsDTO>> current = new AtomicReference<>();
         Runnable reload = () -> {
             Task<HadithDetailsDTO> task = new Task<HadithDetailsDTO>() {
@@ -448,6 +525,7 @@ public class MainWindow {
             };
             Task<HadithDetailsDTO> previous = current.getAndSet(task);
             if (previous != null) previous.cancel(true);
+            panel.setLoading(true);
             task.setOnSucceeded(event -> {
                 if (current.compareAndSet(task, null) && panel.getScene() != null) {
                     panel.display(task.getValue(), getPreferredReaderLanguage(), this::setPreferredReaderLanguage);
@@ -479,7 +557,7 @@ public class MainWindow {
                 DataChangeType.COLLECTION, DataChangeType.BOOK, DataChangeType.CHAPTER,
                 DataChangeType.HADITH, DataChangeType.TRANSLATION, DataChangeType.METADATA,
                 DataChangeType.NARRATOR, DataChangeType.TOPIC, DataChangeType.GRADE);
-        showReaderPanel(panel, List.of());
+        showReaderPanel(panel, trail);
         reload.run();
     }
 }

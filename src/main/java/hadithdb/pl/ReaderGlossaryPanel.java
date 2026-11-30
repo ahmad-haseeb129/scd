@@ -24,19 +24,19 @@ import hadithdb.dto.GlossaryEntryDTO;
  */
 public class ReaderGlossaryPanel extends BorderPane
 {
-    // English / Urdu labels, Urdu written with unicode escapes so the file does not depend on encoding.
+    // English / Urdu labels, sources are compiled as UTF-8.
     private static final String SCOPE = "Scope / "
-            + "\u062F\u0627\u0626\u0631\u06C1 \u06A9\u0627\u0631";
+            + "دائرہ کار";
     private static final String ARABIC_TERM = "Arabic term / "
-            + "\u0639\u0631\u0628\u06CC \u0627\u0635\u0637\u0644\u0627\u062D";
+            + "عربی اصطلاح";
     private static final String URDU_MEANING = "Urdu meaning / "
-            + "\u0627\u0631\u062F\u0648 \u0645\u0639\u0646\u06CC";
+            + "اردو معنی";
     private static final String URDU_EXPLANATION = "Urdu explanation / "
-            + "\u0627\u0631\u062F\u0648 \u0648\u0636\u0627\u062D\u062A";
+            + "اردو وضاحت";
     private static final String BOOK_SCOPE = "Book / "
-            + "\u06A9\u062A\u0627\u0628";
+            + "کتاب";
     private static final String CHAPTER_SCOPE = "Chapter / "
-            + "\u0628\u0627\u0628";
+            + "باب";
 
     private final TableView<GlossaryEntryDTO> table = FxUi.table();
     private final SearchTable<GlossaryEntryDTO> rows;
@@ -56,6 +56,7 @@ public class ReaderGlossaryPanel extends BorderPane
         table.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> showExplanation(now));
 
         setPadding(FxUi.PAGE_PADDING);
+        getStyleClass().add("page");
         setTop(FxUi.pageHeader(heading, rows.field()));
         setCenter(table);
         BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
@@ -82,9 +83,8 @@ public class ReaderGlossaryPanel extends BorderPane
     void setBackAction(Runnable action)
     {
         if (action == null) return;
-        Button back = new Button("Back / \u0648\u0627\u067E\u0633");
+        Button back = FxUi.backButton(action);
         back.setId("browse-back");
-        back.setOnAction(event -> action.run());
         VBox bottom = new VBox(8);
         if (getBottom() != null)
         {
@@ -124,12 +124,17 @@ public class ReaderGlossaryPanel extends BorderPane
     private VBox buildExplanationBox()
     {
         UiText.field(explanationArea);
+        explanationArea.setFont(UiFonts.arabicCapable(UiFonts.URDU));
         explanationArea.setEditable(false);
         explanationArea.setWrapText(true);
         explanationArea.setPrefRowCount(4);
         // the explanation is commentary, so it looks different from the term and meaning
-        explanationArea.setStyle("-fx-control-inner-background: #f5f5eb;");
-        return new VBox(4, new Label(URDU_EXPLANATION), explanationArea);
+        explanationArea.getStyleClass().add("commentary-editor");
+        Label caption = new Label(URDU_EXPLANATION);
+        caption.getStyleClass().add("field-label");
+        caption.setLabelFor(explanationArea);
+        explanationArea.setAccessibleText(URDU_EXPLANATION);
+        return new VBox(4, caption, explanationArea);
     }
 
     private void showExplanation(GlossaryEntryDTO entry)

@@ -2,7 +2,6 @@ package hadithdb.pl;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
@@ -19,17 +18,12 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 
+import hadithdb.bll.TranslationDirection;
 import hadithdb.dto.HadithDTO;
 import hadithdb.dto.TranslationDTO;
 
@@ -66,24 +60,23 @@ public class DailyHadithPanel extends BorderPane
 
         setId("daily-panel");
         setPadding(FxUi.PAGE_PADDING);
+        getStyleClass().add("page");
 
         Label title = FxUi.pageTitle(HEADING);
-        title.setFont(boldFont(22));
-        title.setWrapText(true);
         BorderPane.setMargin(title, new Insets(0, 0, 10, 0));
         setTop(title);
 
-        date.setTextFill(Color.web("#4b5563"));
-        date.setFont(UiFonts.arabicCapable(14));
-        arabic.setFont(UiFonts.arabicCapable(25));
+        date.getStyleClass().add("hint");
+        date.setFont(UiFonts.arabicCapable(UiFonts.UI));
+        arabic.setFont(UiFonts.arabicCapable(UiFonts.ARABIC));
+        arabic.getStyleClass().add("arabic-text");
         arabic.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
         arabic.setAlignment(Pos.CENTER_LEFT);
-        arabic.setPadding(new Insets(8, 0, 8, 0));
-        translation.setFont(UiFonts.arabicCapable(18));
+        translation.setFont(UiFonts.arabicCapable(UiFonts.URDU));
         translation.setPadding(new Insets(4, 0, 4, 0));
-        displayedLanguage.setTextFill(Color.web("#4b5563"));
-        translator.setTextFill(Color.web("#4b5563"));
-        fallback.setTextFill(Color.web("#79551c"));
+        displayedLanguage.getStyleClass().add("hint");
+        translator.getStyleClass().add("hint");
+        fallback.getStyleClass().add("warning-text");
 
         languages.setId("daily-languages");
         languages.setPromptText("Language / زبان");
@@ -94,7 +87,9 @@ public class DailyHadithPanel extends BorderPane
         languages.setButtonCell(languageCell());
 
         details.setId("daily-details");
-        details.setFont(UiFonts.arabicCapable(14));
+        FxUi.primary(details);
+        FxUi.tip(details, "Open the full record: narrators, topics, grades and notes"
+            + " / مکمل ریکارڈ: راوی، موضوعات، درجات اور حواشی");
         details.setWrapText(true);
         details.setMinWidth(0);
         HBox actions = new HBox(details);
@@ -104,21 +99,27 @@ public class DailyHadithPanel extends BorderPane
         progress.setId("daily-progress");
         progress.setMaxSize(32, 32);
 
+        VBox arabicBlock = new VBox(arabic);
+        arabicBlock.getStyleClass().add("arabic-block");
+        Label languageCaption = textLabelWithValue("Translation language / ترجمے کی زبان");
+        languageCaption.getStyleClass().add("field-label");
+        languageCaption.setLabelFor(languages);
+        languages.setAccessibleText("Translation language / ترجمے کی زبان");
         VBox original = new VBox(8,
-            heading("Arabic text / عربی متن"), arabic,
+            heading("Arabic text / عربی متن"), arabicBlock,
             heading("Source reference / حوالہ"), reference);
         VBox translationSection = new VBox(8,
             heading("Translation / ترجمہ"),
-            textLabelWithValue("Translation language / ترجمے کی زبان"),
+            languageCaption,
             languages, displayedLanguage, fallback, translation, translator);
 
         record = new VBox(16, original, new Separator(),
             translationSection, new Separator(), actions);
         VBox body = new VBox(14, date, new Separator(), progress, message, record);
-        body.setPadding(new Insets(20));
-        body.setBackground(new Background(new BackgroundFill(
-            Color.WHITE, CornerRadii.EMPTY, Insets.EMPTY)));
+        body.getStyleClass().add("card");
+        body.setPadding(new Insets(22));
         ScrollPane scroll = new ScrollPane(body);
+        scroll.getStyleClass().add("transparent-scroll");
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -225,7 +226,12 @@ public class DailyHadithPanel extends BorderPane
         }
         languages.setValue(selected.getLanguage());
         displayedLanguage.setText("Displayed language / موجودہ زبان: " + selected.getLanguage());
-        setDirectedText(translation, selected.getTranslatedText(), translationDirection(selected));
+        NodeOrientation direction = translationDirection(selected);
+        setDirectedText(translation, selected.getTranslatedText(), direction);
+        boolean rtl = direction == NodeOrientation.RIGHT_TO_LEFT;
+        translation.setFont(UiFonts.arabicCapable(rtl ? UiFonts.URDU : UiFonts.BODY));
+        translation.getStyleClass().removeAll("urdu-text", "body-text");
+        translation.getStyleClass().add(rtl ? "urdu-text" : "body-text");
         String attribution = selected.getTranslator();
         boolean hasTranslator = attribution != null && !attribution.isBlank();
         translator.setText(hasTranslator ? "Translator / مترجم: " + attribution : "");
@@ -239,20 +245,13 @@ public class DailyHadithPanel extends BorderPane
 
     private static NodeOrientation translationDirection(TranslationDTO translation)
     {
-        String language = translation.getLanguage().strip().toLowerCase(Locale.ROOT);
-        // Recognize common stored names and language codes; other languages use text bidi.
-        if (List.of("arabic", "ar", "العربية", "عربی", "urdu", "ur", "اردو",
-                "persian", "farsi", "fa", "فارسی", "hebrew", "he", "עברית",
-                "pashto", "ps", "پښتو", "sindhi", "sd", "سنڌي").contains(language)
-                || language.matches("(ar|ur|fa|he|ps|sd)[-_].+"))
+        // Known language names and codes decide the direction; other languages use text bidi.
+        Boolean rtl = TranslationDirection.forLanguage(translation.getLanguage());
+        if (rtl == null)
         {
-            return NodeOrientation.RIGHT_TO_LEFT;
+            return UiText.direction(translation.getTranslatedText());
         }
-        if (language.equals("english") || language.equals("en") || language.startsWith("en-"))
-        {
-            return NodeOrientation.LEFT_TO_RIGHT;
-        }
-        return UiText.direction(translation.getTranslatedText());
+        return rtl ? NodeOrientation.RIGHT_TO_LEFT : NodeOrientation.LEFT_TO_RIGHT;
     }
 
     private static void setDirectedText(Label label, String text, NodeOrientation orientation)
@@ -270,16 +269,11 @@ public class DailyHadithPanel extends BorderPane
             protected void updateItem(String item, boolean empty)
             {
                 super.updateItem(item, empty);
-                setFont(UiFonts.arabicCapable(14));
+                setFont(UiFonts.arabicCapable(UiFonts.UI));
                 setText(empty ? null : item);
                 setGraphic(null);
             }
         };
-    }
-
-    private static Font boldFont(double size)
-    {
-        return Font.font(UiFonts.arabicCapable(size).getFamily(), FontWeight.BOLD, size);
     }
 
     private static Label textLabel(String id)
@@ -296,14 +290,14 @@ public class DailyHadithPanel extends BorderPane
         label.setMaxWidth(Double.MAX_VALUE);
         label.setMinWidth(0);
         label.setMinHeight(Region.USE_PREF_SIZE);
-        label.setFont(UiFonts.arabicCapable(15));
+        label.setFont(UiFonts.arabicCapable(UiFonts.BODY));
         return label;
     }
 
     private static Label heading(String text)
     {
         Label label = textLabelWithValue(text);
-        label.setFont(boldFont(16));
+        label.getStyleClass().add("section-title");
         return label;
     }
 

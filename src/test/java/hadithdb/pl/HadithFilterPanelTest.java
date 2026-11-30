@@ -102,6 +102,36 @@ class HadithFilterPanelTest
         });
     }
 
+    @Test void nonZeroResultsShowTheCountAndEveryActiveFilter() throws Exception
+    {
+        fx(() -> {
+            HadithFilterPanel panel = panel();
+            box(panel, "narrator").getSelectionModel().select(1);
+            box(panel, "topic").getSelectionModel().select(1);
+            box(panel, "grade").getSelectionModel().select(1);
+            panel.showResult(panel.criteria(), 3);
+            String status = ((Label) panel.lookup("#filter-status")).getText();
+            assertTrue(status.contains("Metadata matches / نتائج: 3"), status);
+            assertTrue(status.contains("Narrator"), status);
+            assertTrue(status.contains("Patience"), status);
+            assertTrue(status.contains("Sahih"), status);
+            assertFalse(status.contains("No matches"), status);
+            return null;
+        });
+    }
+
+    @Test void noActiveFiltersShowNoneWithTheCount() throws Exception
+    {
+        fx(() -> {
+            HadithFilterPanel panel = panel();
+            panel.showResult(panel.criteria(), 2);
+            String status = ((Label) panel.lookup("#filter-status")).getText();
+            assertTrue(status.contains("Active filters / فعال فلٹر: None"), status);
+            assertTrue(status.contains("Metadata matches / نتائج: 2"), status);
+            return null;
+        });
+    }
+
     @Test void reloadKeepsValidSelectionsAndAppliedSort() throws Exception
     {
         fx(() -> {

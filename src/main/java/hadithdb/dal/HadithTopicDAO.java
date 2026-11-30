@@ -16,7 +16,7 @@ public class HadithTopicDAO implements IHadithTopicDAO
     private static final String COLUMNS = "id, hadith_id, topic_id";
 
     @Override
-    public int insertHadithTopic(HadithTopicDTO association)
+    public final int insertHadithTopic(HadithTopicDTO association)
     {
         String sql = "INSERT INTO hadith_topic (hadith_id, topic_id) VALUES (?, ?)";
         try (Connection connection = DBConnection.getConnection();

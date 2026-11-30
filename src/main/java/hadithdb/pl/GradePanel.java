@@ -11,7 +11,6 @@ import hadithdb.dto.GradeDefinitionDTO;
 import hadithdb.exception.DataAccessException;
 import hadithdb.exception.LinksChangedException;
 import hadithdb.exception.RecordNotFoundException;
-import javafx.geometry.Insets;
 import javafx.geometry.NodeOrientation;
 import javafx.geometry.VPos;
 import javafx.scene.Node;
@@ -46,7 +45,7 @@ public class GradePanel extends BorderPane
     {
         this.bo = bo;
         this.changes = changes;
-        this.confirmer = new ClassificationConfirmer(this, "Grade attributions / درجے کی نسبتیں");
+        this.confirmer = new ClassificationConfirmer(this, "Grade attributions / درجے کی نسبتیں", this::editingName);
 
         TableColumn<GradeDefinitionDTO, String> labelColumn = FxUi.column("Grade label / درجہ", GradeDefinitionDTO::getLabel);
         UiText.column(labelColumn);
@@ -72,17 +71,12 @@ public class GradePanel extends BorderPane
             .font(font);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        Label englishNote = new Label(ClassificationLabels.GRADE_NOTE_ENGLISH);
-        Label urduNote = new Label(ClassificationLabels.GRADE_NOTE_URDU);
-        englishNote.setFont(font);
-        urduNote.setFont(font);
+        Label englishNote = FxUi.hint(ClassificationLabels.GRADE_NOTE_ENGLISH);
+        Label urduNote = FxUi.hint(ClassificationLabels.GRADE_NOTE_URDU);
         urduNote.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
         urduNote.setMaxWidth(Double.MAX_VALUE);
-        setTop(new VBox(4, FxUi.pageHeader(ClassificationLabels.GRADES, rows.field()), englishNote, urduNote));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, new VBox(4, FxUi.pageHeader(ClassificationLabels.GRADES, rows.field()), englishNote, urduNote),
+                table, Messages.ADMIN_EDIT_HINT, bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         sceneProperty().addListener((o, before, now) ->
         {
@@ -138,11 +132,14 @@ public class GradePanel extends BorderPane
         }
         try
         {
-            bo.deleteGradeDefinition(editingId, confirmer);
+            if (bo.deleteGradeDefinition(editingId, confirmer))
+            {
+                bar.deleted();
+            }
         }
         catch (LinksChangedException e)
         {
-            ErrorHandler.showWarning(this, "Review links / روابط", e.getMessage());
+            ErrorHandler.showWarning(this, Messages.REVIEW_LINKS, e.getMessage());
         }
         catch (RecordNotFoundException e)
         {
@@ -152,6 +149,12 @@ public class GradePanel extends BorderPane
         {
             showDatabaseError(e);
         }
+    }
+
+    /** Name of the definition being edited, for the delete question. */
+    private String editingName()
+    {
+        return bar.editingName();
     }
 
     private void edit(int id)
@@ -240,6 +243,8 @@ public class GradePanel extends BorderPane
     {
         Label caption = new Label(label);
         caption.setFont(font);
+        caption.getStyleClass().add("field-label");
+        caption.setLabelFor(field);
         GridPane.setValignment(caption, VPos.TOP);
         form.add(caption, 0, row);
         form.add(field, 1, row);

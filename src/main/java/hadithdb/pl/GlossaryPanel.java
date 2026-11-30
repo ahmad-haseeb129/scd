@@ -2,7 +2,6 @@ package hadithdb.pl;
 
 import java.util.List;
 
-import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -10,7 +9,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 
 import hadithdb.bll.GlossaryBO;
@@ -51,17 +49,15 @@ public class GlossaryPanel extends BorderPane
         this.bookId = bookId;
         this.chapterId = chapterId;
 
-        TableColumn<GlossaryEntryDTO, String> termColumn = FxUi.column("Arabic term", GlossaryEntryDTO::getArabicTerm);
-        TableColumn<GlossaryEntryDTO, String> meaningColumn = FxUi.column("Urdu meaning", GlossaryEntryDTO::getUrduMeaning);
-        Font tableFont = Font.font(glossaryFont.getFamily(), 16);
+        TableColumn<GlossaryEntryDTO, String> termColumn = FxUi.column(Messages.ARABIC_TERM, GlossaryEntryDTO::getArabicTerm);
+        TableColumn<GlossaryEntryDTO, String> meaningColumn = FxUi.column(Messages.URDU_MEANING, GlossaryEntryDTO::getUrduMeaning);
+        Font tableFont = UiFonts.arabicCapable(UiFonts.TABLE_RTL);
         FxUi.makeRightToLeft(termColumn, tableFont);
         FxUi.makeRightToLeft(meaningColumn, tableFont);
         table.getColumns().add(termColumn);
         table.getColumns().add(meaningColumn);
         table.setFixedCellSize(44);
-        String scope = bookId != 0 ? "book" : "chapter";
-        rows = new SearchTable<>(table,
-                "This " + scope + " has no glossary entries yet. Fill in the form below to add one.",
+        rows = new SearchTable<>(table, Messages.GLOSSARY_EMPTY,
                 g -> SearchTable.join(g.getArabicTerm(), g.getUrduMeaning()));
         table.getSelectionModel().selectedItemProperty().addListener((o, was, now) ->
         {
@@ -71,23 +67,23 @@ public class GlossaryPanel extends BorderPane
             }
         });
 
-        Font f = Font.font(glossaryFont.getFamily(), 18);
+        Font f = UiFonts.arabicCapable(UiFonts.URDU);
         termField.setFont(f);
         meaningArea.setFont(f);
         explanationArea.setFont(f);
         FxUi.rightToLeft(termField);
         FxUi.rightToLeft(meaningArea);
         FxUi.rightToLeft(explanationArea);
-        explanationArea.setStyle("-fx-control-inner-background: #f5f5eb;");
+        explanationArea.getStyleClass().add("commentary-editor");
 
-        bar = new FormBar("glossary entry", this::onSave, this::onDelete, this::clearForm);
+        bar = new FormBar("glossary entry", this::onSave, this::onDelete, this::clearForm)
+            .texts(Messages.newHeading("glossary entry", "لغت کا اندراج"), Messages.addNew("entry", "اندراج"),
+                Messages.SAVE_CHANGES, Messages.DELETE, Messages.CANCEL, Messages.EDITING);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        setTop(FxUi.pageHeader(bookId != 0 ? "Book glossary" : "Chapter glossary", rows.field()));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, FxUi.pageHeader(bookId != 0 ? Messages.BOOK_GLOSSARY : Messages.CHAPTER_GLOSSARY,
+                rows.field()), table, Messages.ADMIN_EDIT_HINT,
+                bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         loadEntries();
     }
@@ -127,13 +123,14 @@ public class GlossaryPanel extends BorderPane
 
     private void onDelete()
     {
-        IConfirmer confirmer = new FxConfirmer(this);
+        IConfirmer confirmer = new FxConfirmer(this, bar.editingName());
         try
         {
             if (bo.deleteEntry(editingId, confirmer))
             {
                 dataChanges.publish(DataChangeType.GLOSSARY);
                 loadEntries();
+                bar.deleted();
             }
         }
         catch (RecordNotFoundException e)
@@ -212,10 +209,10 @@ public class GlossaryPanel extends BorderPane
     private GridPane buildForm()
     {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Arabic term *", termField);
-        FxUi.addRow(form, 1, "Urdu meaning *", meaningArea);
+        FxUi.addRow(form, 0, Messages.ARABIC_TERM + " *", termField);
+        FxUi.addRow(form, 1, Messages.URDU_MEANING + " *", meaningArea);
         form.add(errorLabel, 1, 2);
-        FxUi.addRow(form, 3, "Urdu explanation", explanationArea);
+        FxUi.addRow(form, 3, Messages.URDU_EXPLANATION, explanationArea);
         return form;
     }
 }

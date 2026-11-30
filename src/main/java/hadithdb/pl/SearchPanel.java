@@ -27,7 +27,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 
 import hadithdb.bll.HadithSearchBO;
 import hadithdb.bll.BLLFacade;
@@ -47,30 +46,30 @@ import hadithdb.exception.RecordNotFoundException;
  */
 public class SearchPanel extends BorderPane
 {
-    // English / Urdu labels, Urdu written with unicode escapes so the file does not depend on encoding.
-    private static final String TITLE = "Search / \u062A\u0644\u0627\u0634";
-    private static final String MODE_TEXT = "Text search / \u0645\u062A\u0646 \u06A9\u06CC \u062A\u0644\u0627\u0634";
-    private static final String MODE_SIMILAR = "Similar Hadith / \u0645\u0634\u0627\u0628\u06C1 \u0627\u062D\u0627\u062F\u06CC\u062B";
-    private static final String SEARCH = "Search / \u062A\u0644\u0627\u0634";
-    private static final String CLEAR = "Clear / \u0635\u0627\u0641 \u06A9\u0631\u06CC\u06BA";
-    private static final String FIND = "Find / \u062A\u0644\u0627\u0634 \u06A9\u0631\u06CC\u06BA";
-    private static final String OPEN = "Open / \u06A9\u06BE\u0648\u0644\u06CC\u06BA";
-    private static final String FIND_SIMILAR = "Find similar / \u0645\u0634\u0627\u0628\u06C1 \u062A\u0644\u0627\u0634 \u06A9\u0631\u06CC\u06BA";
-    private static final String LANGUAGE = "Comparison language / \u0645\u0648\u0627\u0632\u0646\u06C1 \u06A9\u06CC \u0632\u0628\u0627\u0646";
+    // English / Urdu labels, sources are compiled as UTF-8.
+    private static final String TITLE = "Search / تلاش";
+    private static final String MODE_TEXT = "Text search / متن کی تلاش";
+    private static final String MODE_SIMILAR = "Similar Hadith / مشابہ احادیث";
+    private static final String SEARCH = "Search / تلاش";
+    private static final String CLEAR = "Clear / صاف کریں";
+    private static final String FIND = "Find / تلاش کریں";
+    private static final String OPEN = "Open / کھولیں";
+    private static final String FIND_SIMILAR = "Find similar / مشابہ تلاش کریں";
+    private static final String LANGUAGE = "Comparison language / موازنہ کی زبان";
     private static final String QUERY_PROMPT =
-            "Arabic text, translation, number, narrator or topic / \u0639\u0631\u0628\u06CC\u060C \u062A\u0631\u062C\u0645\u06C1\u060C \u0646\u0645\u0628\u0631\u060C \u0631\u0627\u0648\u06CC \u06CC\u0627 \u0645\u0648\u0636\u0648\u0639";
+            "Arabic text, translation, number, narrator or topic / عربی، ترجمہ، نمبر، راوی یا موضوع";
     private static final String NO_SOURCE =
             "No source Hadith yet. Run a text search, select a result and press \"Find similar\". / "
-            + "\u0627\u0628\u06BE\u06CC \u06A9\u0648\u0626\u06CC \u0628\u0646\u06CC\u0627\u062F\u06CC \u062D\u062F\u06CC\u062B \u0645\u0646\u062A\u062E\u0628 \u0646\u06C1\u06CC\u06BA\u06D4 \u067E\u06C1\u0644\u06D2 \u062A\u0644\u0627\u0634 \u06A9\u0631\u06CC\u06BA\u060C \u0646\u062A\u06CC\u062C\u06C1 \u0645\u0646\u062A\u062E\u0628 \u06A9\u0631\u06CC\u06BA \u0627\u0648\u0631 \"\u0645\u0634\u0627\u0628\u06C1 \u062A\u0644\u0627\u0634 \u06A9\u0631\u06CC\u06BA\" \u062F\u0628\u0627\u0626\u06CC\u06BA\u06D4";
-    private static final String SOURCE = "Source Hadith / \u0628\u0646\u06CC\u0627\u062F\u06CC \u062D\u062F\u06CC\u062B: ";
-    private static final String SEARCHING = "Searching\u2026 / \u062A\u0644\u0627\u0634 \u062C\u0627\u0631\u06CC \u06C1\u06D2\u2026";
-    private static final String SCORE = "Score / \u0633\u06A9\u0648\u0631";
-    private static final String NUMBER = "Number / \u0646\u0645\u0628\u0631";
-    private static final String REFERENCE = "Source reference / \u062D\u0648\u0627\u0644\u06C1";
-    private static final String LOCATION = "Location / \u0645\u0642\u0627\u0645";
-    private static final String PREVIEW = "Preview / \u062C\u06BE\u0644\u06A9";
-    private static final String LANGUAGE_COLUMN = "Language / \u0632\u0628\u0627\u0646";
-    private static final String MATCHED_IN = "Matched in / \u0645\u0644\u0627";
+            + "ابھی کوئی بنیادی حدیث منتخب نہیں۔ پہلے تلاش کریں، نتیجہ منتخب کریں اور \"مشابہ تلاش کریں\" دبائیں۔";
+    private static final String SOURCE = "Source Hadith / بنیادی حدیث: ";
+    private static final String SEARCHING = "Searching… / تلاش جاری ہے…";
+    private static final String SCORE = "Similarity / مشابہت";
+    private static final String NUMBER = "Number / نمبر";
+    private static final String REFERENCE = "Source reference / حوالہ";
+    private static final String LOCATION = "Location / مقام";
+    private static final String PREVIEW = "Preview / جھلک";
+    private static final String LANGUAGE_COLUMN = "Language / زبان";
+    private static final String MATCHED_IN = "Matched in / ملا";
 
     /** What one mode remembers between visits to the screen. */
     private static final class View
@@ -201,17 +200,25 @@ public class SearchPanel extends BorderPane
 
         statusLabel.setFont(UiFonts.arabicCapable(14));
         statusLabel.setWrapText(true);
-        similarNote.setFont(UiFonts.arabicCapable(13));
+        similarNote.setFont(UiFonts.arabicCapable(14));
         similarNote.setWrapText(true);
-        similarNote.setTextFill(Color.DARKSLATEGRAY);
-        HBox buttons = FxUi.buttonRow(openButton, findSimilarButton);
+        similarNote.getStyleClass().add("hint");
+        statusLabel.getStyleClass().add("status-text");
+        FxUi.primary(openButton);
+        FxUi.secondary(findSimilarButton);
+        FxUi.tip(openButton, "Open the selected Hadith (Enter or double-click) / منتخب حدیث کھولیں");
+        FxUi.tip(findSimilarButton, "Find Hadith with similar wording to the selected one / منتخب حدیث سے ملتی جلتی احادیث");
+        HBox buttons = FxUi.buttonRow(openButton, findSimilarButton,
+                FxUi.selectionHint(table.getSelectionModel().selectedItemProperty().isNull()));
         VBox bottom = new VBox(6, statusLabel, similarNote, buttons);
 
         setPadding(FxUi.PAGE_PADDING);
+        getStyleClass().add("page");
         setTop(top);
         setCenter(table);
         setBottom(bottom);
         BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.busyOverlay(this, table, busy, SEARCHING);
 
         queryField.setId("search-query");
         searchButton.setId("search-submit");
@@ -257,7 +264,7 @@ public class SearchPanel extends BorderPane
         languageBox.setValue(keep);
         similarView.reset();
         errorLabel.setText(" ");
-        sourceLabel.setText(SOURCE + sourceNumber + "  \u2014  " + sourceReference);
+        sourceLabel.setText(SOURCE + sourceNumber + "  —  " + sourceReference);
         similarMode.setSelected(true);
         applyMode();
     }
@@ -271,6 +278,11 @@ public class SearchPanel extends BorderPane
         HBox.setHgrow(queryField, Priority.ALWAYS);
         searchButton.disableProperty().bind(busy.or(Bindings.createBooleanBinding(
                 () -> isBlank(queryField.getText()), queryField.textProperty())));
+        FxUi.primary(searchButton);
+        FxUi.secondary(clearTextButton);
+        queryField.setAccessibleText(QUERY_PROMPT);
+        FxUi.tip(searchButton, "Search (Enter) / تلاش کریں (Enter)");
+        FxUi.tip(clearTextButton, "Clear the query and results / تلاش اور نتائج صاف کریں");
         HBox row = new HBox(8, queryField, searchButton, clearTextButton);
         row.setAlignment(Pos.CENTER_LEFT);
         return new VBox(6, row);
@@ -284,6 +296,11 @@ public class SearchPanel extends BorderPane
         languageBox.setMinWidth(220);
         Label languageCaption = new Label(LANGUAGE);
         languageCaption.setFont(UiFonts.arabicCapable(14));
+        languageCaption.setLabelFor(languageBox);
+        languageBox.setAccessibleText(LANGUAGE);
+        FxUi.primary(findButton);
+        FxUi.secondary(clearSimilarButton);
+        FxUi.tip(findButton, "Find similar Hadith (Enter) / مشابہ احادیث تلاش کریں (Enter)");
         HBox row = new HBox(8, languageCaption, languageBox, findButton, clearSimilarButton);
         row.setAlignment(Pos.CENTER_LEFT);
         return new VBox(6, sourceLabel, row);
@@ -291,9 +308,10 @@ public class SearchPanel extends BorderPane
 
     private void buildTable()
     {
+        // The score is shown as a percentage (0.875 -> 87.5%); the order and value are unchanged.
         scoreColumn = FxUi.column(SCORE, row -> row.getScore() == null ? ""
-                : String.format(Locale.ROOT, "%.3f", row.getScore()));
-        scoreColumn.setMinWidth(70);
+                : String.format(Locale.ROOT, "%.1f%%", row.getScore() * 100));
+        scoreColumn.setMinWidth(90);
         scoreColumn.setMaxWidth(100);
         TableColumn<HadithSummaryDTO, String> number = FxUi.column(NUMBER, HadithSummaryDTO::getHadithNumber);
         number.setMinWidth(90);
@@ -330,10 +348,14 @@ public class SearchPanel extends BorderPane
     private void wireActions()
     {
         searchButton.setOnAction(e -> runTextSearch());
+        // Enter searches in the visible mode: each mode's main button is the default button.
+        searchButton.defaultButtonProperty().bind(textMode.selectedProperty());
+        findButton.defaultButtonProperty().bind(similarMode.selectedProperty());
         queryField.setOnKeyPressed(e ->
         {
             if (e.getCode() == KeyCode.ENTER && !searchButton.isDisable())
             {
+                e.consume();
                 runTextSearch();
             }
         });
@@ -372,6 +394,7 @@ public class SearchPanel extends BorderPane
         {
             if (e.getCode() == KeyCode.ENTER)
             {
+                e.consume();
                 open();
             }
         });
@@ -461,7 +484,7 @@ public class SearchPanel extends BorderPane
         {
             textView.setResults(rows);
             textView.emptyMessage = rows.isEmpty() ? HadithSearchBO.NO_TEXT_RESULTS : "";
-            textView.status = "Text search / \u0645\u062A\u0646 \u06A9\u06CC \u062A\u0644\u0627\u0634: " + count(rows.size());
+            textView.status = "Text search / متن کی تلاش: " + count(rows.size());
         });
     }
 
@@ -585,6 +608,6 @@ public class SearchPanel extends BorderPane
 
     private static String count(int number)
     {
-        return number + (number == 1 ? " result" : " results") + " / " + number + " \u0646\u062A\u0627\u0626\u062C";
+        return number + (number == 1 ? " result" : " results") + " / " + number + " نتائج";
     }
 }

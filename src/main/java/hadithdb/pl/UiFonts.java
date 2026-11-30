@@ -19,6 +19,17 @@ public final class UiFonts
 
     private static final String SAMPLE = "ابپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہھءیے َُِّْ";
 
+    /** Arabic source text (matn, isnad, Hadith of the Day, details, the editor). */
+    public static final double ARABIC = 22;
+    /** Urdu and other right-to-left reading text (translations, glossary meanings). */
+    public static final double URDU = 20;
+    /** English reading text such as an English translation. */
+    public static final double BODY = 16;
+    /** Right-to-left text inside table rows. */
+    public static final double TABLE_RTL = 18;
+    /** Ordinary interface text: labels, buttons, fields. Matches the stylesheet's root size. */
+    public static final double UI = 14;
+
     private static String family;
 
     private UiFonts()
@@ -32,7 +43,7 @@ public final class UiFonts
 
     public static Font pickArabicFont()
     {
-        return arabicCapable(16);
+        return arabicCapable(TABLE_RTL);
     }
 
     public static void makeTabMoveFocus(TextArea area)
@@ -48,7 +59,8 @@ public final class UiFonts
         });
     }
 
-    private static synchronized String family()
+    /** The installed family that draws Arabic and Urdu, or "System" when none is found. */
+    static synchronized String family()
     {
         if (family == null)
         {

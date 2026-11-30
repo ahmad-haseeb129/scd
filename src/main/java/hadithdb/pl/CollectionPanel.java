@@ -8,7 +8,6 @@ import hadithdb.bll.IConfirmer;
 import hadithdb.bll.ValidationException;
 import hadithdb.dto.CollectionDTO;
 import hadithdb.exception.DataAccessException;
-import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -17,7 +16,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 
 public class CollectionPanel extends BorderPane {
 
@@ -45,9 +43,9 @@ public class CollectionPanel extends BorderPane {
         this.dataChanges = Objects.requireNonNull(dataChanges);
         this.window = window;
 
-        TableColumn<CollectionDTO, String> nameColumn = FxUi.column("Name", CollectionDTO::getName);
-        TableColumn<CollectionDTO, String> compilerColumn = FxUi.column("Compiler", CollectionDTO::getCompiler);
-        TableColumn<CollectionDTO, String> editionColumn = FxUi.column("Edition", CollectionDTO::getEdition);
+        TableColumn<CollectionDTO, String> nameColumn = FxUi.column(Messages.NAME, CollectionDTO::getName);
+        TableColumn<CollectionDTO, String> compilerColumn = FxUi.column(Messages.COMPILER, CollectionDTO::getCompiler);
+        TableColumn<CollectionDTO, String> editionColumn = FxUi.column(Messages.EDITION, CollectionDTO::getEdition);
         UiText.column(nameColumn);
         UiText.column(compilerColumn);
         UiText.column(editionColumn);
@@ -58,7 +56,7 @@ public class CollectionPanel extends BorderPane {
         UiText.field(compilerField);
         UiText.field(editionField);
         UiText.field(publicationInfoField);
-        rows = new SearchTable<>(table, "No collections yet. Fill in the form below to add one.",
+        rows = new SearchTable<>(table, Messages.COLLECTION_EMPTY,
                 c -> SearchTable.join(c.getName(), c.getCompiler(), c.getEdition()));
         table.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> {
             if (now != null) {
@@ -71,17 +69,16 @@ public class CollectionPanel extends BorderPane {
             }
         });
 
-        bar = new FormBar("collection", this::onSave, this::onDelete, this::clearForm);
-        Button openBooks = new Button("Open books");
+        bar = new FormBar("collection", this::onSave, this::onDelete, this::clearForm)
+            .texts(Messages.newHeading("collection", "مجموعہ"), Messages.addNew("collection", "مجموعہ"),
+                Messages.SAVE_CHANGES, Messages.DELETE, Messages.CANCEL, Messages.EDITING);
+        Button openBooks = FxUi.secondary(new Button(Messages.OPEN_BOOKS));
         openBooks.setOnAction(e -> window.showBooks(editingId));
         bar.extras(openBooks);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        setTop(FxUi.pageHeader("Collections", rows.field()));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, FxUi.pageHeader(Messages.COLLECTIONS, rows.field()), table, Messages.ADMIN_HINT,
+                bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         loadCollections();
     }
@@ -107,11 +104,12 @@ public class CollectionPanel extends BorderPane {
     }
 
     private void onDelete() {
-        IConfirmer confirmer = new FxConfirmer(this);
+        IConfirmer confirmer = new FxConfirmer(this, bar.editingName());
         try {
             if (bo.deleteCollection(editingId, confirmer)) {
                 dataChanges.publish(DataChangeType.COLLECTION);
                 loadCollections();
+                bar.deleted();
             }
         } catch (DataAccessException e) {
             ErrorHandler.showDatabase(this, e);
@@ -173,12 +171,12 @@ public class CollectionPanel extends BorderPane {
 
     private GridPane buildForm() {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Name *", nameField);
+        FxUi.addRow(form, 0, Messages.NAME + " *", nameField);
         form.add(errorLabel, 1, 1);
-        FxUi.addRow(form, 2, "Compiler", compilerField);
-        FxUi.addRow(form, 3, "Edition", editionField);
-        FxUi.addRow(form, 4, "Publication info", publicationInfoField);
-        FxUi.addRow(form, 5, "Description", descriptionArea);
+        FxUi.addRow(form, 2, Messages.COMPILER, compilerField);
+        FxUi.addRow(form, 3, Messages.EDITION, editionField);
+        FxUi.addRow(form, 4, Messages.PUBLICATION_INFO, publicationInfoField);
+        FxUi.addRow(form, 5, Messages.DESCRIPTION, descriptionArea);
         return form;
     }
 }

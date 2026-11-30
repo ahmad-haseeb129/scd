@@ -8,7 +8,6 @@ import hadithdb.bll.NarratorBO;
 import hadithdb.bll.ValidationException;
 import hadithdb.dto.NarratorDTO;
 import hadithdb.exception.DataAccessException;
-import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -16,7 +15,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 
 public class NarratorPanel extends BorderPane {
@@ -44,12 +42,12 @@ public class NarratorPanel extends BorderPane {
         this.bo = bo;
         this.dataChanges = Objects.requireNonNull(dataChanges);
 
-        table.getColumns().add(FxUi.column("Display name", NarratorDTO::getDisplayName));
-        TableColumn<NarratorDTO, String> arabicColumn = FxUi.column("Arabic name", NarratorDTO::getArabicName);
+        table.getColumns().add(FxUi.column(Messages.DISPLAY_NAME, NarratorDTO::getDisplayName));
+        TableColumn<NarratorDTO, String> arabicColumn = FxUi.column(Messages.ARABIC_NAME, NarratorDTO::getArabicName);
         FxUi.makeRightToLeft(arabicColumn, arabicFont);
         table.getColumns().add(arabicColumn);
         table.setFixedCellSize(44);
-        rows = new SearchTable<>(table, "No narrators yet. Fill in the form below to add one.",
+        rows = new SearchTable<>(table, Messages.NARRATOR_EMPTY,
                 n -> SearchTable.join(n.getDisplayName(), n.getArabicName(), n.getUrduName(),
                         n.getAlternativeNames()));
         table.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> {
@@ -58,7 +56,7 @@ public class NarratorPanel extends BorderPane {
             }
         });
 
-        Font font = Font.font(arabicFont.getFamily(), 16);
+        Font font = UiFonts.arabicCapable(UiFonts.URDU);
         arabicNameField.setFont(font);
         urduNameField.setFont(font);
         alternativeNamesArea.setFont(font);
@@ -66,14 +64,13 @@ public class NarratorPanel extends BorderPane {
         FxUi.rightToLeft(arabicNameField);
         FxUi.rightToLeft(urduNameField);
 
-        bar = new FormBar("narrator", this::onSave, this::onDelete, this::clearForm);
+        bar = new FormBar("narrator", this::onSave, this::onDelete, this::clearForm)
+            .texts(Messages.newHeading("narrator", "راوی"), Messages.addNew("narrator", "راوی"),
+                Messages.SAVE_CHANGES, Messages.DELETE, Messages.CANCEL, Messages.EDITING);
         bar.cancelOnEscape(this);
 
-        setPadding(FxUi.PAGE_PADDING);
-        setTop(FxUi.pageHeader("Narrators", rows.field()));
-        setCenter(table);
-        setBottom(new VBox(8, bar.heading(), buildForm(), bar.bar()));
-        BorderPane.setMargin(table, new Insets(10, 0, 10, 0));
+        FxUi.adminPage(this, FxUi.pageHeader(Messages.NARRATORS, rows.field()), table, Messages.ADMIN_EDIT_HINT,
+                bar.heading(), FxUi.hint(Messages.REQUIRED_NOTE), buildForm(), bar.bar());
 
         loadNarrators();
     }
@@ -100,11 +97,12 @@ public class NarratorPanel extends BorderPane {
     }
 
     private void onDelete() {
-        IConfirmer confirmer = new FxConfirmer(this);
+        IConfirmer confirmer = new FxConfirmer(this, bar.editingName());
         try {
             if (bo.deleteNarrator(editingId, confirmer)) {
                 dataChanges.publish(DataChangeType.NARRATOR);
                 loadNarrators();
+                bar.deleted();
             }
         } catch (DataAccessException e) {
             ErrorHandler.showDatabase(this, e);
@@ -166,12 +164,12 @@ public class NarratorPanel extends BorderPane {
 
     private GridPane buildForm() {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Display name *", displayNameField);
+        FxUi.addRow(form, 0, Messages.DISPLAY_NAME + " *", displayNameField);
         form.add(errorLabel, 1, 1);
-        FxUi.addRow(form, 2, "Arabic name", arabicNameField);
-        FxUi.addRow(form, 3, "Urdu name", urduNameField);
-        FxUi.addRow(form, 4, "Alternative names (one per line)", alternativeNamesArea);
-        FxUi.addRow(form, 5, "Notes", notesArea);
+        FxUi.addRow(form, 2, Messages.ARABIC_NAME, arabicNameField);
+        FxUi.addRow(form, 3, Messages.URDU_NAME, urduNameField);
+        FxUi.addRow(form, 4, Messages.ALTERNATIVE_NAMES, alternativeNamesArea);
+        FxUi.addRow(form, 5, Messages.NOTES, notesArea);
         return form;
     }
 }

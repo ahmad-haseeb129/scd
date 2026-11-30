@@ -16,9 +16,7 @@ import hadithdb.exception.DomainException;
 import hadithdb.exception.RecordNotFoundException;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
@@ -26,6 +24,8 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -37,7 +37,7 @@ public class HadithMetadataPanel extends VBox {
     private final BLLFacade business;
     private int hadithId;
 
-    private final Label selectedHadith = new Label("Select a Hadith above to manage its metadata.");
+    private final Label selectedHadith = FxUi.sectionTitle(NO_HADITH);
     private final TabPane tabs = new TabPane();
 
     private final ComboBox<NarratorDTO> narratorChoice = new ComboBox<>();
@@ -58,6 +58,20 @@ public class HadithMetadataPanel extends VBox {
     private final Label gradeError = FxUi.errorLabel();
     private int gradeAssociationId;
 
+    private final Label narratorState = FxUi.hint(" ");
+    private final Label topicState = FxUi.hint(" ");
+    private final Label gradeState = FxUi.hint(" ");
+    private final Label narratorDone = FxUi.successLabel();
+    private final Label topicDone = FxUi.successLabel();
+    private final Label gradeDone = FxUi.successLabel();
+
+    private static final String NO_HADITH = "Select a Hadith above to manage its metadata."
+            + " / متعلقہ معلومات کے لیے پہلے حدیث منتخب کریں۔";
+    private static final String SAVE_LINK = "Save link / ربط محفوظ کریں";
+    private static final String REMOVE_SELECTED = "Remove selected / منتخب ہٹائیں";
+    private static final String NEW_LINK = "New link / نیا ربط";
+    private static final String SELECT_LINK = "Select a link in the table first. / پہلے جدول میں ربط منتخب کریں۔";
+
     private final DataChangeModel dataChanges;
 
     public HadithMetadataPanel(BLLFacade business) {
@@ -68,7 +82,7 @@ public class HadithMetadataPanel extends VBox {
         this.dataChanges = java.util.Objects.requireNonNull(dataChanges);
         this.business = business;
         setSpacing(10);
-        setPadding(new Insets(12));
+        setPadding(new Insets(4, 0, 0, 0));
 
         narratorChoice.setConverter(converter(NarratorDTO::getDisplayName));
         topicChoice.setConverter(converter(TopicDTO::getName));
@@ -76,34 +90,34 @@ public class HadithMetadataPanel extends VBox {
         narratorChoice.setMaxWidth(Double.MAX_VALUE);
         topicChoice.setMaxWidth(Double.MAX_VALUE);
         gradeChoice.setMaxWidth(Double.MAX_VALUE);
-        orderField.setPromptText("Leave blank if unknown");
-        authorityField.setPromptText("Scholar, grading authority, or documentary source (required)");
-        citationArea.setPromptText("Optional citation or explanatory note");
+        orderField.setPromptText("Leave blank if unknown / معلوم نہ ہو تو خالی چھوڑیں");
+        authorityField.setPromptText("Scholar, grading authority or documentary source (required) / محدث یا ماخذ (لازمی)");
+        citationArea.setPromptText("Optional citation or explanatory note / اختیاری حوالہ یا نوٹ");
 
-        narratorTable.getColumns().add(FxUi.column("Narrator", row -> narratorName(row.getNarratorId())));
-        narratorTable.getColumns().add(FxUi.column("Transmission order", row ->
-                row.getTransmissionOrder() == null ? "Unknown" : row.getTransmissionOrder().toString()));
+        narratorTable.getColumns().add(FxUi.column("Narrator / راوی", row -> narratorName(row.getNarratorId())));
+        narratorTable.getColumns().add(FxUi.column("Transmission order / ترتیبِ سند", row ->
+                row.getTransmissionOrder() == null ? "Unknown / نامعلوم" : row.getTransmissionOrder().toString()));
         narratorTable.getSelectionModel().selectedItemProperty().addListener((o, old, row) -> {
             if (row != null) {
                 narratorAssociationId = row.getId();
                 chooseById(narratorChoice, row.getNarratorId(), NarratorDTO::getId);
                 orderField.setText(row.getTransmissionOrder() == null ? "" : row.getTransmissionOrder().toString());
-                narratorError.setText("Editing association #" + row.getId());
+                narratorState.setText("Editing the selected link / منتخب ربط میں ترمیم");
             }
         });
 
-        topicTable.getColumns().add(FxUi.column("Topic", row -> topicName(row.getTopicId())));
+        topicTable.getColumns().add(FxUi.column("Topic / موضوع", row -> topicName(row.getTopicId())));
         topicTable.getSelectionModel().selectedItemProperty().addListener((o, old, row) -> {
             if (row != null) {
                 topicAssociationId = row.getId();
                 chooseById(topicChoice, row.getTopicId(), TopicDTO::getId);
-                topicError.setText("Editing association #" + row.getId());
+                topicState.setText("Editing the selected link / منتخب ربط میں ترمیم");
             }
         });
 
-        gradeTable.getColumns().add(FxUi.column("Grade", row -> gradeName(row.getGradeId())));
-        gradeTable.getColumns().add(FxUi.column("Authority / source", HadithGradeDTO::getGradingAuthority));
-        gradeTable.getColumns().add(FxUi.column("Citation / notes", row ->
+        gradeTable.getColumns().add(FxUi.column("Grade / درجہ", row -> gradeName(row.getGradeId())));
+        gradeTable.getColumns().add(FxUi.column("Authority / source / حکم کا ماخذ", HadithGradeDTO::getGradingAuthority));
+        gradeTable.getColumns().add(FxUi.column("Citation / notes / حوالہ", row ->
                 row.getCitation() == null ? "" : row.getCitation()));
         gradeTable.getSelectionModel().selectedItemProperty().addListener((o, old, row) -> {
             if (row != null) {
@@ -111,15 +125,26 @@ public class HadithMetadataPanel extends VBox {
                 chooseById(gradeChoice, row.getGradeId(), GradeDefinitionDTO::getId);
                 authorityField.setText(row.getGradingAuthority());
                 citationArea.setText(row.getCitation());
-                gradeError.setText("Editing association #" + row.getId());
+                gradeState.setText("Editing the selected link / منتخب ربط میں ترمیم");
             }
         });
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabs.getTabs().addAll(
-                new Tab("Narrators", narratorSection()),
-                new Tab("Topics", topicSection()),
-                new Tab("Authenticity grades", gradeSection()));
+        Tab narrators = new Tab("Narrators / راوی");
+        Tab topics = new Tab("Topics / موضوعات");
+        Tab grades = new Tab("Authenticity grades / صحت کے درجات");
+        narrators.setContent(narratorSection(narrators));
+        topics.setContent(topicSection(topics));
+        grades.setContent(gradeSection(grades));
+        tabs.getTabs().addAll(narrators, topics, grades);
+        for (TableView<?> table : List.of(narratorTable, topicTable, gradeTable)) {
+            // Enter in a table must not reach the tab's default "Save link" button.
+            table.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+                if (e.getCode() == KeyCode.ENTER) {
+                    e.consume();
+                }
+            });
+        }
         tabs.setDisable(true);
         VBox.setVgrow(tabs, Priority.ALWAYS);
         getChildren().addAll(selectedHadith, tabs);
@@ -130,8 +155,8 @@ public class HadithMetadataPanel extends VBox {
         hadithId = id;
         tabs.setDisable(id <= 0);
         selectedHadith.setText(id > 0
-                ? "Metadata for Hadith " + hadithNumber + " (ID " + id + ")"
-                : "Select a Hadith above to manage its metadata.");
+                ? "Metadata for Hadith " + hadithNumber + " / حدیث " + hadithNumber + " کی متعلقہ معلومات"
+                : NO_HADITH);
         clearNarrator();
         clearTopic();
         clearGrade();
@@ -143,48 +168,54 @@ public class HadithMetadataPanel extends VBox {
         }
     }
 
-    private VBox narratorSection() {
+    private VBox narratorSection(Tab tab) {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Existing narrator", narratorChoice);
-        FxUi.addRow(form, 1, "Transmission order", orderField);
-        Button save = new Button("Save association");
-        Button remove = new Button("Remove selected");
-        Button clear = new Button("New association");
-        save.setOnAction(e -> saveNarrator());
-        remove.setOnAction(e -> deleteNarrator());
-        clear.setOnAction(e -> clearNarrator());
-        VBox section = new VBox(8, form, new HBox(8, save, remove, clear), narratorError, narratorTable);
-        VBox.setVgrow(narratorTable, Priority.ALWAYS);
-        return section;
+        FxUi.addRow(form, 0, "Existing narrator / راوی *", narratorChoice);
+        FxUi.addRow(form, 1, "Transmission order / ترتیبِ سند", orderField);
+        return section(tab, form, this::saveNarrator, this::deleteNarrator, this::clearNarrator,
+                narratorState, narratorDone, narratorError, narratorTable);
     }
 
-    private VBox topicSection() {
+    private VBox topicSection(Tab tab) {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Existing topic", topicChoice);
-        Button save = new Button("Save association");
-        Button remove = new Button("Remove selected");
-        Button clear = new Button("New association");
-        save.setOnAction(e -> saveTopic());
-        remove.setOnAction(e -> deleteTopic());
-        clear.setOnAction(e -> clearTopic());
-        VBox section = new VBox(8, form, new HBox(8, save, remove, clear), topicError, topicTable);
-        VBox.setVgrow(topicTable, Priority.ALWAYS);
-        return section;
+        FxUi.addRow(form, 0, "Existing topic / موضوع *", topicChoice);
+        return section(tab, form, this::saveTopic, this::deleteTopic, this::clearTopic,
+                topicState, topicDone, topicError, topicTable);
     }
 
-    private VBox gradeSection() {
+    private VBox gradeSection(Tab tab) {
         GridPane form = FxUi.form();
-        FxUi.addRow(form, 0, "Existing grade", gradeChoice);
-        FxUi.addRow(form, 1, "Authority / source", authorityField);
-        FxUi.addRow(form, 2, "Citation / notes", citationArea);
-        Button save = new Button("Save attribution");
-        Button remove = new Button("Remove selected");
-        Button clear = new Button("New attribution");
-        save.setOnAction(e -> saveGrade());
-        remove.setOnAction(e -> deleteGrade());
-        clear.setOnAction(e -> clearGrade());
-        VBox section = new VBox(8, form, new HBox(8, save, remove, clear), gradeError, gradeTable);
-        VBox.setVgrow(gradeTable, Priority.ALWAYS);
+        FxUi.addRow(form, 0, "Existing grade / درجہ *", gradeChoice);
+        FxUi.addRow(form, 1, "Authority / source / حکم کا ماخذ *", authorityField);
+        FxUi.addRow(form, 2, "Citation / notes / حوالہ", citationArea);
+        return section(tab, form, this::saveGrade, this::deleteGrade, this::clearGrade,
+                gradeState, gradeDone, gradeError, gradeTable);
+    }
+
+    /** One tab: the form card (Save is the default button while its tab is shown) and the links table. */
+    private static VBox section(Tab tab, GridPane form, Runnable onSave, Runnable onRemove, Runnable onClear,
+            Label state, Label done, Label error, TableView<?> table) {
+        Button save = FxUi.primary(new Button(SAVE_LINK));
+        Button remove = FxUi.danger(new Button(REMOVE_SELECTED));
+        Button clear = FxUi.secondary(new Button(NEW_LINK));
+        save.defaultButtonProperty().bind(tab.selectedProperty());
+        save.setOnAction(e -> FxUi.withWaitCursor(save, onSave));
+        remove.setOnAction(e -> FxUi.withWaitCursor(remove, onRemove));
+        clear.setOnAction(e -> onClear.run());
+        FxUi.tip(save, Messages.SAVE_TIP);
+        FxUi.tip(remove, "Remove the link selected in the table / جدول میں منتخب ربط ہٹائیں");
+        FxUi.tip(clear, "Clear the form to add a new link / نیا ربط شامل کرنے کے لیے فارم خالی کریں");
+        HBox buttons = new HBox(8, save, clear, done);
+        buttons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        buttons.getChildren().addAll(spacer, remove);
+        VBox formCard = FxUi.card(form, state, error, buttons);
+        VBox tableCard = FxUi.card(table, FxUi.hint(Messages.ADMIN_EDIT_HINT));
+        VBox.setVgrow(table, Priority.ALWAYS);
+        VBox section = new VBox(12, formCard, tableCard);
+        section.setPadding(new Insets(12, 0, 0, 0));
+        VBox.setVgrow(tableCard, Priority.ALWAYS);
         return section;
     }
 
@@ -220,7 +251,7 @@ public class HadithMetadataPanel extends VBox {
         try {
             NarratorDTO narrator = narratorChoice.getValue();
             if (narrator == null) {
-                narratorError.setText("Select an existing narrator.");
+                narratorError.setText("Select an existing narrator. / موجودہ راوی منتخب کریں۔");
                 return;
             }
             Integer order = null;
@@ -229,7 +260,7 @@ public class HadithMetadataPanel extends VBox {
                 try {
                     order = Integer.valueOf(entered);
                 } catch (NumberFormatException ex) {
-                    narratorError.setText("Transmission order must be a whole number.");
+                    narratorError.setText("Transmission order must be a whole number. / ترتیبِ سند پورا عدد ہونی چاہیے۔");
                     orderField.requestFocus();
                     return;
                 }
@@ -239,6 +270,7 @@ public class HadithMetadataPanel extends VBox {
             dataChanges.publish(DataChangeType.METADATA);
             reloadNarrators();
             clearNarrator();
+            FxUi.flash(narratorDone, Messages.SAVED);
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
             showError(e, narratorError);
         }
@@ -248,7 +280,7 @@ public class HadithMetadataPanel extends VBox {
         try {
             TopicDTO topic = topicChoice.getValue();
             if (topic == null) {
-                topicError.setText("Select an existing topic.");
+                topicError.setText("Select an existing topic. / موجودہ موضوع منتخب کریں۔");
                 return;
             }
             business.hadithTopics().saveHadithTopic(
@@ -256,6 +288,7 @@ public class HadithMetadataPanel extends VBox {
             dataChanges.publish(DataChangeType.METADATA);
             reloadTopics();
             clearTopic();
+            FxUi.flash(topicDone, Messages.SAVED);
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
             showError(e, topicError);
         }
@@ -265,7 +298,7 @@ public class HadithMetadataPanel extends VBox {
         try {
             GradeDefinitionDTO grade = gradeChoice.getValue();
             if (grade == null) {
-                gradeError.setText("Select an existing grade.");
+                gradeError.setText("Select an existing grade. / موجودہ درجہ منتخب کریں۔");
                 return;
             }
             business.hadithGrades().saveHadithGrade(
@@ -274,6 +307,7 @@ public class HadithMetadataPanel extends VBox {
             dataChanges.publish(DataChangeType.METADATA);
             reloadGrades();
             clearGrade();
+            FxUi.flash(gradeDone, Messages.SAVED);
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
             showError(e, gradeError);
         }
@@ -282,7 +316,7 @@ public class HadithMetadataPanel extends VBox {
     private void deleteNarrator() {
         HadithNarratorDTO selected = narratorTable.getSelectionModel().getSelectedItem();
         if (selected == null || narratorAssociationId == 0) {
-            narratorError.setText("Select an association to remove.");
+            narratorError.setText(SELECT_LINK);
             return;
         }
         try {
@@ -291,6 +325,7 @@ public class HadithMetadataPanel extends VBox {
                 dataChanges.publish(DataChangeType.METADATA);
                 reloadNarrators();
                 clearNarrator();
+                FxUi.flash(narratorDone, Messages.REMOVED);
             }
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
             showError(e, narratorError);
@@ -300,7 +335,7 @@ public class HadithMetadataPanel extends VBox {
     private void deleteTopic() {
         HadithTopicDTO selected = topicTable.getSelectionModel().getSelectedItem();
         if (selected == null || topicAssociationId == 0) {
-            topicError.setText("Select an association to remove.");
+            topicError.setText(SELECT_LINK);
             return;
         }
         try {
@@ -309,6 +344,7 @@ public class HadithMetadataPanel extends VBox {
                 dataChanges.publish(DataChangeType.METADATA);
                 reloadTopics();
                 clearTopic();
+                FxUi.flash(topicDone, Messages.REMOVED);
             }
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
             showError(e, topicError);
@@ -318,7 +354,7 @@ public class HadithMetadataPanel extends VBox {
     private void deleteGrade() {
         HadithGradeDTO selected = gradeTable.getSelectionModel().getSelectedItem();
         if (selected == null || gradeAssociationId == 0) {
-            gradeError.setText("Select an attribution to remove.");
+            gradeError.setText(SELECT_LINK);
             return;
         }
         try {
@@ -328,6 +364,7 @@ public class HadithMetadataPanel extends VBox {
                 dataChanges.publish(DataChangeType.METADATA);
                 reloadGrades();
                 clearGrade();
+                FxUi.flash(gradeDone, Messages.REMOVED);
             }
         } catch (ValidationException | RecordNotFoundException | DataAccessException e) {
             showError(e, gradeError);
@@ -340,6 +377,7 @@ public class HadithMetadataPanel extends VBox {
         narratorChoice.getSelectionModel().clearSelection();
         orderField.clear();
         narratorError.setText(" ");
+        narratorState.setText(" ");
     }
 
     private void clearTopic() {
@@ -347,6 +385,7 @@ public class HadithMetadataPanel extends VBox {
         topicTable.getSelectionModel().clearSelection();
         topicChoice.getSelectionModel().clearSelection();
         topicError.setText(" ");
+        topicState.setText(" ");
     }
 
     private void clearGrade() {
@@ -356,6 +395,7 @@ public class HadithMetadataPanel extends VBox {
         authorityField.clear();
         citationArea.clear();
         gradeError.setText(" ");
+        gradeState.setText(" ");
     }
 
     private String narratorName(int id) {
@@ -410,24 +450,45 @@ public class HadithMetadataPanel extends VBox {
     }
 
     private hadithdb.bll.IConfirmer namedRemoval(String association) {
-        return impact -> {
-            Alert alert = new Alert(Alert.AlertType.WARNING,
-                    "Remove this " + association + " association? The Hadith itself will be preserved.",
-                    ButtonType.YES, ButtonType.NO);
-            alert.setTitle("Confirm association removal");
-            alert.setHeaderText(null);
-            ErrorHandler.setOwner(alert, this);
-            return alert.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
-        };
+        return FxConfirmer.removal(this, association);
     }
 
     private void showError(DomainException e, Label label) {
         if (e instanceof ValidationException) {
             label.setText(e.getMessage());
+            focusField(((ValidationException) e).getField());
         } else if (e instanceof RecordNotFoundException) {
             ErrorHandler.showNotFound(this, (RecordNotFoundException) e);
         } else if (e instanceof DataAccessException) {
             ErrorHandler.showDatabase(this, (DataAccessException) e);
+        }
+    }
+
+    private void focusField(String field) {
+        if (field == null) {
+            return;
+        }
+        switch (field) {
+            case "Narrator":
+                narratorChoice.requestFocus();
+                break;
+            case "TransmissionOrder":
+                orderField.requestFocus();
+                break;
+            case "Topic":
+                topicChoice.requestFocus();
+                break;
+            case "Grade":
+                gradeChoice.requestFocus();
+                break;
+            case "Grading authority":
+                authorityField.requestFocus();
+                break;
+            case "Citation":
+                citationArea.requestFocus();
+                break;
+            default:
+                break;
         }
     }
 }
